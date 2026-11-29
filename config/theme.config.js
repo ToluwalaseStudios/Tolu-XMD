@@ -10,7 +10,7 @@ export default Object.freeze({
     { key: "Downloads", title: "📥 DOWNLOADS", commandNames: ["aio", "fb", "twitter", "instagram", "ytmp4", "tiktok", "song", "play", "ytaudio", "ytvideo", "upload", "moviebox", "spotify", "fetch"] },
     { key: "Fun Games", title: "🎮 FUN GAMES", commandNames: ["calc", "poll", "coinflip", "dice", "8ball", "choose", "trivia", "riddle", "activity"] },
     { key: "Canvas Tools", title: "🖼 CANVAS TOOLS", commandNames: ["wndwqute", "canvasquote"] },
-    { key: "Media Tools", title: "🛠 MEDIA TOOLS", commandNames: ["vv", "vv2", "lyrics"] },
+    { key: "Media Tools", title: "🛠 MEDIA TOOLS", commandNames: ["vv", "vv2", "vvreact", "vvemoji", "lyrics"] },
     { key: "Chat Privacy", title: "🔒 CHAT PRIVACY", commandNames: ["antidelete", "privacy"] },
     { key: "Status Tools", title: "📱 STATUS TOOLS", commandNames: ["gcstatusdm", "gcstatus", "autostatus", "statusreact", "statusreactmode", "statusreactkeys", "statusdraft", "statusideas"] },
     { key: "Owner Tools", title: "👑 OWNER TOOLS", commandNames: ["setprefix", "mode", "runtime"] }
