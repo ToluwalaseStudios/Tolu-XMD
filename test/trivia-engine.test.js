@@ -207,3 +207,28 @@ test("formats common LaTeX expressions as readable WhatsApp text", () => {
   assert.equal(formatTriviaMath("$\\\\frac{1}{2}mv^2$"), "(1)/(2)mv²");
   assert.equal(formatTriviaMath("$\\\\sqrt{25}+\\\\alpha$"), "√(25)+α");
 });
+
+
+test("setup choices are isolated to the participant who initiated each group setup", async () => {
+  const state = await setup(2);
+  try {
+    const playerA = "2348000000001@s.whatsapp.net";
+    const playerB = "2348000000002@s.whatsapp.net";
+    const sentA = [];
+    const sentB = [];
+    await state.engine.beginSetup({ groupJid, senderJid: playerA, send: async payload => sentA.push(payload.text) });
+    await state.engine.beginSetup({ groupJid, senderJid: playerB, send: async payload => sentB.push(payload.text) });
+    assert.match(sentA[0], /STEP 1/);
+    assert.match(sentB[0], /STEP 1/);
+    assert.equal(await state.engine.handleSetupReply({ groupJid, senderJid: playerA, text: "1" }), true);
+    assert.match(sentA.at(-1), /ALL TOPICS/);
+    assert.equal(await state.engine.handleSetupReply({ groupJid, senderJid: playerB, text: "1" }), true);
+    assert.match(sentB.at(-1), /ALL TOPICS/);
+    assert.equal(await state.engine.handleSetupReply({ groupJid, senderJid: playerA, text: "1" }), true);
+    assert.match(sentA.at(-1), /NUMBER OF QUESTIONS/);
+    assert.match(sentB.at(-1), /ALL TOPICS/);
+  } finally {
+    state.engine.cancelGroupSetups(groupJid);
+    await rm(state.directory, { recursive: true, force: true });
+  }
+});
