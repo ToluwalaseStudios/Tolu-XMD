@@ -54,25 +54,13 @@ const commands = [
         ].join("\n"));
         return;
       }
-      const menu = buildMenu({ commands: ctx.commands, config: ctx.config, theme: ctx.theme });
+      let menu = buildMenu({ commands: ctx.commands, config: ctx.config, theme: ctx.theme });
+      menu = menu.replace(/^([^\\n]*)\\n/, "$1\\n┃ ✦ Uptime: " + formatDuration(process.uptime()) + "\\n");
       if (ctx.config.imageUrl) {
         try {
-          await ctx.send({
-            text: menu,
-            contextInfo: {
-              externalAdReply: {
-                title: String(ctx.theme?.botTitle || ctx.config.name || "Toluwalase XMD"),
-                body: String(ctx.theme?.footer || "POWERED BY TOLUWALASE STUDIOS"),
-                mediaType: 1,
-                thumbnailUrl: ctx.config.imageUrl,
-                sourceUrl: ctx.config.botUrl || ctx.config.imageUrl,
-                renderLargerThumbnail: true
-              }
-            }
-          });
-          return;
+          await ctx.send({ image: { url: ctx.config.imageUrl } });
         } catch (error) {
-          console.warn("Toluwalase-XMD menu preview could not be sent; using the full text menu:", error?.message || error);
+          console.warn("Toluwalase-XMD menu image could not be sent; continuing with text:", error?.message || error);
         }
       }
       await ctx.reply(menu);
