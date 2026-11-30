@@ -58,9 +58,22 @@ const commands = [
       menu = menu.replace(/^([^\\n]*)\\n/, "$1\\n┃ ✦ Uptime: " + formatDuration(process.uptime()) + "\\n");
       if (ctx.config.imageUrl) {
         try {
-          await ctx.send({ image: { url: ctx.config.imageUrl } });
+          await ctx.send({
+            text: menu,
+            contextInfo: {
+              externalAdReply: {
+                title: String(ctx.theme?.botTitle || ctx.config.name || "Toluwalase XMD"),
+                body: String(ctx.theme?.footer || "POWERED BY TOLUWALASE STUDIOS"),
+                mediaType: 1,
+                thumbnailUrl: ctx.config.imageUrl,
+                sourceUrl: ctx.config.botUrl || ctx.config.imageUrl,
+                renderLargerThumbnail: true
+              }
+            }
+          });
+          return;
         } catch (error) {
-          console.warn("Toluwalase-XMD menu image could not be sent; continuing with text:", error?.message || error);
+          console.warn("Toluwalase-XMD menu preview could not be sent; using the full text menu:", error?.message || error);
         }
       }
       await ctx.reply(menu);
