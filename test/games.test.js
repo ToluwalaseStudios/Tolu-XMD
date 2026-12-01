@@ -29,13 +29,15 @@ test("arcade contains responsive playable touch games with offline assets", asyn
     "STEER LEFT", "BRAKE", "THRUST", "pointerdown", "pointermove",
     "Asteroid impact", "Traffic collision", "data-difficulty", "difficultySettings",
     "spaceMaxRocks", "pulseTimer", "EASY", "NORMAL", "HARD",
-    "height:100dvh", "trafficMaxCount", "fireTimer", "ship.bullets", "DESTROY ASTEROIDS"
+    "height:100%;max-height:100%", "trafficMaxCount", "fireTimer", "ship.bullets", "DESTROY ASTEROIDS"
   ]) {
     assert.ok(html.includes(phrase), "Missing game feature: " + phrase);
   }
   assert.ok(!html.includes("https://") && !html.includes("http://"), "Game must not rely on network assets.");
   assert.ok(Buffer.byteLength(html, "utf8") < 256 * 1024, "Game must remain lightweight.");
   assert.ok(html.includes("@media(max-height:700px)"), "Controls should compact on shorter phone screens.");
+  assert.ok(!html.includes("height:100dvh") && !html.includes("height:100vh"), "Game must size itself to the fixed WhatsApp inline-app viewport, not the outer phone viewport.");
+  assert.ok(html.includes("height:100%;min-height:0;max-height:100%"), "Arcade shell must fit entirely inside the WhatsApp app viewport.");
   assert.ok(html.includes("g.fillRect(29,65,302,455)"), "Highway should use a straight, parallel road.");
   assert.ok(!html.includes("Neon Snake") && !html.includes("Memory Matrix"), "Old placeholder games must remain removed.");
 });
