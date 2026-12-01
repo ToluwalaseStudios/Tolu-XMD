@@ -1,0 +1,83 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no">
+<meta name="theme-color" content="#07111f">
+<title>Toluwalase XMD Arcade</title>
+<style>
+:root{color-scheme:dark;--bg:#07111f;--panel:#101f33;--line:#29405c;--green:#20d58a;--cyan:#4ad7ff;--white:#f4f8ff;--muted:#9eb1c8}
+*{box-sizing:border-box}body{margin:0;background:radial-gradient(circle at 50% -10%,#183653 0,#07111f 48%);color:var(--white);font:15px system-ui,-apple-system,Segoe UI,sans-serif;min-height:100vh}
+header{padding:24px 18px 16px;text-align:center}header small{color:var(--green);font-weight:800;letter-spacing:2px}h1{font-size:clamp(27px,7vw,42px);margin:8px 0 5px;letter-spacing:-1px}header p{color:var(--muted);margin:0}
+main{max-width:760px;margin:auto;padding:0 14px 28px}.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;margin:10px 0 14px}.tab,.btn{border:1px solid var(--line);background:#13243a;color:var(--white);border-radius:13px;padding:12px 8px;font-weight:800;font-size:14px;touch-action:manipulation}.tab.active,.btn.primary{background:linear-gradient(135deg,#087f53,#12a978);border-color:#20d58a}.panel{background:linear-gradient(155deg,#13263d,#0d1a2b);border:1px solid var(--line);border-radius:20px;padding:14px;box-shadow:0 16px 45px #0005}.game-head{display:flex;justify-content:space-between;gap:8px;align-items:center;margin-bottom:10px}.game-head h2{font-size:19px;margin:0}.score{font-weight:900;color:var(--green);font-variant-numeric:tabular-nums}
+canvas{width:100%;display:block;background:#030914;border:1px solid #29405c;border-radius:14px;touch-action:none;aspect-ratio:1/1}.controls{display:flex;justify-content:center;gap:12px;margin:12px 0 4px}.control{width:76px;height:58px;font-size:23px;border-radius:16px;border:1px solid #37617d;background:#19334d;color:white;touch-action:none;user-select:none}.row{display:flex;gap:9px;flex-wrap:wrap;margin-top:12px}.row .btn{flex:1;min-width:110px}.hint{color:var(--muted);font-size:13px;line-height:1.5;margin:10px 2px 0}.hidden{display:none!important}
+.snake-board{display:grid;grid-template-columns:repeat(12,1fr);gap:3px;aspect-ratio:1;background:#030914;padding:7px;border:1px solid #29405c;border-radius:14px}.cell{background:#102137;border-radius:3px}.cell.snake{background:#20d58a;box-shadow:0 0 8px #20d58a88}.cell.food{background:#ffcf5a;border-radius:50%;box-shadow:0 0 8px #ffcf5a88}
+.pad{display:grid;grid-template-columns:repeat(3,58px);grid-template-rows:repeat(2,48px);gap:5px;justify-content:center;margin-top:12px}.pad button{border:1px solid var(--line);background:#19334d;color:white;border-radius:12px;font-size:20px;touch-action:manipulation}.pad .up{grid-column:2}.pad .left{grid-column:1;grid-row:2}.pad .down{grid-column:2;grid-row:2}.pad .right{grid-column:3;grid-row:2}
+.memory-grid{display:grid;grid-template-columns:repeat(4,1fr);gap:9px}.tile{aspect-ratio:1;border:1px solid #34506e;background:#142943;border-radius:14px;font-size:clamp(22px,7vw,34px);display:grid;place-items:center;touch-action:manipulation}.tile.open,.tile.matched{background:#174b43;border-color:#20d58a}.tile.matched{opacity:.65}
+footer{text-align:center;color:#7890aa;font-size:12px;padding:20px}
+</style>
+</head>
+<body>
+<header><small>TOLUWALASE STUDIOS PRESENTS</small><h1>♛ XMD ARCADE</h1><p>Three quick games. One high-score challenge.</p></header>
+<main>
+<div class="tabs">
+<button class="tab active" data-game="space">🚀 Space</button>
+<button class="tab" data-game="snake">🐍 Snake</button>
+<button class="tab" data-game="memory">🧠 Memory</button>
+</div>
+<section class="panel" id="space">
+<div class="game-head"><h2>Space Defender</h2><div class="score">SCORE <span id="spaceScore">0</span></div></div>
+<canvas id="spaceCanvas" width="512" height="512" aria-label="Space Defender game"></canvas>
+<div class="controls"><button class="control" id="left">◀</button><button class="control" id="fire">✦</button><button class="control" id="right">▶</button></div>
+<div class="row"><button class="btn primary" id="spaceStart">START / RESTART</button></div>
+<p class="hint">Move with the arrow controls and hold ✦ to fire. On a touchscreen, you can also drag your ship across the playfield.</p>
+</section>
+<section class="panel hidden" id="snake">
+<div class="game-head"><h2>Neon Snake</h2><div class="score">SCORE <span id="snakeScore">0</span></div></div>
+<div class="snake-board" id="snakeBoard"></div>
+<div class="pad"><button class="up" data-dir="up">▲</button><button class="left" data-dir="left">◀</button><button class="down" data-dir="down">▼</button><button class="right" data-dir="right">▶</button></div>
+<div class="row"><button class="btn primary" id="snakeStart">START / RESTART</button></div>
+<p class="hint">Eat the gold dots, grow your snake and avoid the walls and your own tail.</p>
+</section>
+<section class="panel hidden" id="memory">
+<div class="game-head"><h2>Memory Matrix</h2><div class="score">MOVES <span id="moves">0</span></div></div>
+<div class="memory-grid" id="memoryGrid"></div>
+<div class="row"><button class="btn primary" id="memoryStart">NEW CHALLENGE</button><div class="score" style="align-self:center">PAIRS <span id="pairs">0</span>/8</div></div>
+<p class="hint">Flip two tiles at a time and find all eight matching pairs in as few moves as possible.</p>
+</section>
+</main>
+<footer>𝕿𝖔𝖑𝖚𝖜𝖆𝖑𝖆𝖘𝖊♚ · TOLUWALASE XMD · OFFLINE PLAY</footer>
+<script>
+(()=>{
+const $=id=>document.getElementById(id);
+document.querySelectorAll('.tab').forEach(b=>b.addEventListener('click',()=>{document.querySelectorAll('.tab').forEach(x=>x.classList.toggle('active',x===b));['space','snake','memory'].forEach(id=>$(id).classList.toggle('hidden',id!==b.dataset.game));}));
+const canvas=$('spaceCanvas'),ctx=canvas.getContext('2d');let ship={x:256,y:455},shots=[],foes=[],stars=[],score=0,playing=false,held={left:false,right:false,fire:false},raf=0,last=0,spawn=0;
+for(let i=0;i<85;i++)stars.push({x:Math.random()*512,y:Math.random()*512,s:Math.random()*2+0.5,v:Math.random()*1.2+.3});
+function spaceDraw(){ctx.fillStyle='#030914';ctx.fillRect(0,0,512,512);ctx.fillStyle='#9acfff';stars.forEach(s=>{ctx.globalAlpha=.3+s.s/4;ctx.fillRect(s.x,s.y,s.s,s.s);if(playing){s.y+=s.v;if(s.y>512){s.y=0;s.x=Math.random()*512;}}});ctx.globalAlpha=1;
+ctx.fillStyle='#20d58a';ctx.beginPath();ctx.moveTo(ship.x,ship.y-19);ctx.lineTo(ship.x-15,ship.y+15);ctx.lineTo(ship.x,ship.y+8);ctx.lineTo(ship.x+15,ship.y+15);ctx.closePath();ctx.fill();
+ctx.fillStyle='#4ad7ff';shots.forEach(a=>ctx.fillRect(a.x-2,a.y,4,13));ctx.fillStyle='#ff668d';foes.forEach(e=>{ctx.beginPath();ctx.arc(e.x,e.y,e.r,0,Math.PI*2);ctx.fill();ctx.fillRect(e.x-10,e.y+5,20,5);});
+if(!playing){ctx.fillStyle='#f4f8ff';ctx.textAlign='center';ctx.font='bold 22px system-ui';ctx.fillText('SPACE DEFENDER',256,230);ctx.font='14px system-ui';ctx.fillStyle='#9eb1c8';ctx.fillText('Tap START to launch',256,258);}
+}
+function endSpace(){playing=false;$('spaceStart').textContent='PLAY AGAIN';}
+function spaceLoop(t){if(!playing)return;const dt=Math.min(2,(t-last)/16||1);last=t;if(held.left)ship.x-=5*dt;if(held.right)ship.x+=5*dt;ship.x=Math.max(20,Math.min(492,ship.x));if(held.fire&&t-spawn>210){shots.push({x:ship.x,y:ship.y-20});spawn=t;}
+shots.forEach(a=>a.y-=8*dt);shots=shots.filter(a=>a.y>-10);foes.forEach(e=>e.y+=e.v*dt);if(Math.random()<.025*dt)foes.push({x:24+Math.random()*464,y:-15,r:10+Math.random()*5,v:1.1+Math.random()*1.5});
+for(let i=foes.length-1;i>=0;i--){const e=foes[i];if(Math.hypot(e.x-ship.x,e.y-ship.y)<e.r+13){endSpace();break;}if(e.y>530){foes.splice(i,1);continue;}for(let j=shots.length-1;j>=0;j--){if(Math.hypot(e.x-shots[j].x,e.y-shots[j].y)<e.r+5){foes.splice(i,1);shots.splice(j,1);score+=10;$('spaceScore').textContent=score;break;}}}
+spaceDraw();if(playing)raf=requestAnimationFrame(spaceLoop);}
+function startSpace(){cancelAnimationFrame(raf);ship.x=256;shots=[];foes=[];score=0;spawn=0;$('spaceScore').textContent='0';playing=true;last=performance.now();spaceLoop(last);}
+$('spaceStart').addEventListener('click',startSpace);
+[['left','left'],['right','right'],['fire','fire']].forEach(([id,k])=>{const b=$(id);b.addEventListener('pointerdown',e=>{e.preventDefault();held[k]=true;b.setPointerCapture(e.pointerId);});['pointerup','pointercancel','lostpointercapture'].forEach(ev=>b.addEventListener(ev,()=>held[k]=false));});
+let drag=false;canvas.addEventListener('pointerdown',e=>{drag=true;moveShip(e);canvas.setPointerCapture(e.pointerId);});canvas.addEventListener('pointermove',e=>{if(drag)moveShip(e);});['pointerup','pointercancel'].forEach(e=>canvas.addEventListener(e,()=>drag=false));function moveShip(e){const r=canvas.getBoundingClientRect();ship.x=Math.max(20,Math.min(492,(e.clientX-r.left)/r.width*512));}
+spaceDraw();
+let snake=[],food=0,dir='right',snakeTimer=0,snakeRun=false,snakeScore=0;const board=$('snakeBoard');function drawSnake(){board.innerHTML='';for(let i=0;i<144;i++){const c=document.createElement('div');c.className='cell';const s=snake.find(p=>p.x===i%12&&p.y===Math.floor(i/12));if(s)c.classList.add('snake');if(food===i)c.classList.add('food');board.append(c);}}
+function newFood(){let n;do{n=Math.floor(Math.random()*144);}while(snake.some(p=>p.x===n%12&&p.y===Math.floor(n/12)));food=n;}
+function stopSnake(){snakeRun=false;clearInterval(snakeTimer);}
+function snakeStep(){const h={...snake[0]};if(dir==='up')h.y--;if(dir==='down')h.y++;if(dir==='left')h.x--;if(dir==='right')h.x++;if(h.x<0||h.x>11||h.y<0||h.y>11||snake.some(p=>p.x===h.x&&p.y===h.y)){stopSnake();return;}snake.unshift(h);if(h.y*12+h.x===food){snakeScore+=10;$('snakeScore').textContent=snakeScore;newFood();}else snake.pop();drawSnake();}
+function startSnake(){stopSnake();snake=[{x:5,y:6},{x:4,y:6},{x:3,y:6}];dir='right';snakeScore=0;$('snakeScore').textContent='0';newFood();drawSnake();snakeRun=true;snakeTimer=setInterval(snakeStep,145);}
+$('snakeStart').addEventListener('click',startSnake);document.querySelectorAll('[data-dir]').forEach(b=>b.addEventListener('click',()=>{const d=b.dataset.dir;if(!((d==='left'&&dir==='right')||(d==='right'&&dir==='left')||(d==='up'&&dir==='down')||(d==='down'&&dir==='up')))dir=d;}));
+let cards=[],first=null,lock=false,moves=0,pairCount=0;const symbols=['🚀','🌙','⭐','💎','🎮','🪐','🔥','⚡'];function startMemory(){cards=[...symbols,...symbols].sort(()=>Math.random()-.5);first=null;lock=false;moves=0;pairCount=0;$('moves').textContent='0';$('pairs').textContent='0';drawMemory();}
+function drawMemory(){const grid=$('memoryGrid');grid.innerHTML='';cards.forEach((v,i)=>{const b=document.createElement('button');b.className='tile';b.textContent=v.open||v.matched?v:'?';if(v.open)b.classList.add('open');if(v.matched)b.classList.add('matched');b.disabled=Boolean(v.matched);b.addEventListener('click',()=>flip(i));grid.append(b);});}
+function flip(i){const c=cards[i];if(lock||c.open||c.matched)return;c.open=true;if(first===null){first=i;drawMemory();return;}moves++;$('moves').textContent=moves;if(cards[first]===c){cards[first]={...c,matched:true};cards[i]={...c,matched:true};pairCount++;$('pairs').textContent=pairCount;first=null;drawMemory();return;}const old=first;first=null;lock=true;drawMemory();setTimeout(()=>{cards[old].open=false;c.open=false;lock=false;drawMemory();},650);}
+$('memoryStart').addEventListener('click',startMemory);startMemory();drawSnake();
+})();
+</script>
+</body></html>
