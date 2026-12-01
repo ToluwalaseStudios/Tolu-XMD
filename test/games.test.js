@@ -14,7 +14,7 @@ test("arcade command is registered as a Games command", () => {
 
 test("arcade file contains three touch-friendly offline games", async () => {
   const html = await readFile(htmlPath, "utf8");
-  for (const phrase of ["Space Defender", "Neon Snake", "Memory Matrix", "pointerdown", "pointermove", "OFFLINE PLAY"]) {
+  for (const phrase of ["Space Defender", "Neon Snake", "Memory Matrix", "pointerdown", "pointermove", "OFFLINE PLAY", "map(symbol=>({symbol,open:false,matched:false}))", "cards[first].symbol===c.symbol"]) {
     assert.ok(html.includes(phrase), "Missing arcade feature: " + phrase);
   }
   assert.ok(!html.includes("https://") && !html.includes("http://"), "Arcade should not require remote assets or services.");
