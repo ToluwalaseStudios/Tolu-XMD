@@ -6,6 +6,9 @@ import { tmpdir } from "node:os";
 import path from "node:path";
 import ffmpegStatic from "ffmpeg-static";
 import ffprobeStatic from "ffprobe-static";
+const FFMPEG_BIN = typeof ffmpegStatic === "string" ? ffmpegStatic : ffmpegStatic?.path || "ffmpeg";
+const FFPROBE_BIN = typeof ffprobeStatic === "string" ? ffprobeStatic : FFPROBE_BIN;
+
 import {
   buildWhatsAppStickerMeta,
   createSoundSticker,
@@ -27,7 +30,7 @@ function run(binary, args, label) {
 
 function probeDuration(filePath) {
   try {
-    const result = execFileSync(ffprobeStatic?.path || "ffprobe", [
+    const result = execFileSync(FFPROBE_BIN, [
       "-v", "error", "-show_entries", "format=duration",
       "-of", "default=noprint_wrappers=1:nokey=1", filePath
     ], { timeout: 15_000, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
@@ -49,11 +52,11 @@ function encodeWhatsAppOpus(sourcePath, maxDurationSec) {
   try {
     const duration = Math.max(0.5, Math.min(20, Number(maxDurationSec) || 10));
     const common = ["-y", "-hide_banner", "-loglevel", "error", "-i", sourcePath, "-map", "0:a:0", "-vn", "-t", String(duration)];
-    run(ffmpegStatic, [
+    run(FFMPEG_BIN, [
       ...common, "-ac", "2", "-ar", "48000",
       "-c:a", "libopus", "-b:a", "64k", "-f", "ogg", firstPass
     ], "ffmpeg");
-    run(ffmpegStatic, [
+    run(FFMPEG_BIN, [
       "-y", "-hide_banner", "-loglevel", "error", "-i", firstPass,
       "-map", "0:a:0", "-vn", "-ac", "1", "-ar", "48000",
       "-c:a", "libopus", "-b:a", "32k", "-vbr", "on", "-f", "ogg", finalPath
@@ -82,8 +85,8 @@ try {
     useVideoAudio: false,
     audioPath: null,
     audioUrl: null,
-    ffmpegBin: options.ffmpegBin || ffmpegStatic,
-    ffprobeBin: options.ffprobeBin || ffprobeStatic?.path || "ffprobe"
+    ffmpegBin: options.ffmpegBin || FFMPEG_BIN,
+    ffprobeBin: options.ffprobeBin || FFPROBE_BIN
   };
   const media = await createSoundSticker(visualOptions);
 
