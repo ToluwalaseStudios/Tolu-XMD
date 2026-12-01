@@ -1,6 +1,6 @@
 name: Sound sticker validation and ZIP
 
-# Build a clean deployment archive only after the repository checks pass. Includes the offline touchscreen arcade bundle.
+# Build a clean deployment archive only after the repository checks pass. Includes the offline touchscreen arcade bundle and isolated worker-thread conversion.
 
 on:
   push:
