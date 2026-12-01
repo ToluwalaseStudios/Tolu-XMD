@@ -10,7 +10,8 @@ import ffprobeStatic from "ffprobe-static";
 const ffprobePath = typeof ffprobeStatic === "string" ? ffprobeStatic : ffprobeStatic.path;
 import { proto } from "@whiskeysockets/baileys";
 import commands, { handlePendingSoundStickerAudio, SOUND_STICKER_BRANDING } from "../commands/custom/sound-sticker.js";
-import { createSoundSticker, sendSoundSticker, scanWireFields, extractSoundStickerInfo } from "wa-sound-sticker";
+import { createSoundSticker, sendSoundSticker, scanWireFields, extractSoundStickerInfo, parseWebpInfo } from "wa-sound-sticker";
+import { createSoundStickerMedia } from "../lib/sound-sticker-media.js";
 
 test("sound sticker commands are regular Media & Tools commands", () => {
   assert.deepEqual(commands.map(command => command.name), ["soundsticker", "soundaudio"]);
@@ -35,6 +36,35 @@ test("all created sound stickers retain Toluwalase pack branding and square crop
   assert.equal(SOUND_STICKER_BRANDING.fit, "cover");
   assert.equal(SOUND_STICKER_BRANDING.packName, "𝕿𝖔𝖑𝖚𝖜𝖆𝖑𝖆𝖘𝖊");
   assert.equal(SOUND_STICKER_BRANDING.publisher, "Toluwalase Studios");
+});
+
+
+test("video sound sticker uses two-pass Opus and embeds the exact final audio hash", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "tolu-two-pass-opus-"));
+  try {
+    const videoPath = path.join(directory, "source.mp4");
+    execFileSync(ffmpegPath, [
+      "-y", "-hide_banner", "-loglevel", "error",
+      "-f", "lavfi", "-i", "color=c=green:s=320x240:r=15:d=2",
+      "-f", "lavfi", "-i", "sine=frequency=500:duration=2",
+      "-shortest", "-c:v", "libx264", "-pix_fmt", "yuv420p",
+      "-c:a", "aac", videoPath
+    ], { timeout: 30000, stdio: "ignore" });
+    const media = await createSoundStickerMedia({
+      filePath: videoPath, useVideoAudio: true, maxDurationSec: 5,
+      packName: SOUND_STICKER_BRANDING.packName,
+      publisher: SOUND_STICKER_BRANDING.publisher,
+      fit: "cover", emojis: ["🔊"]
+    }, { ffmpegBin: ffmpegPath, ffprobeBin: ffprobePath });
+    assert.ok(media.audioBuffer.length > 0);
+    assert.equal(media.audioMimetype, "audio/ogg; codecs=opus");
+    assert.equal(media.width, 512);
+    assert.equal(media.height, 512);
+    assert.equal(parseWebpInfo(media.webpBuffer).exifMeta["sound-sha256"], media.soundSha256);
+    assert.ok(media.audioSeconds >= 1 && media.audioSeconds <= 3);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
 test("official sender relays a real field-134 sound sticker with separate sticker and audio uploads", async () => {
