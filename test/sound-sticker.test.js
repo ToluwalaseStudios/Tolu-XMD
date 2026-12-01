@@ -1,6 +1,14 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import sharp from "sharp";
+import ffmpegPath from "ffmpeg-static";
+import { proto } from "@whiskeysockets/baileys";
 import commands, { handlePendingSoundStickerAudio, SOUND_STICKER_BRANDING } from "../commands/custom/sound-sticker.js";
+import { createSoundSticker, sendSoundSticker, scanWireFields, extractSoundStickerInfo } from "wa-sound-sticker";
 
 test("sound sticker commands are regular Media & Tools commands", () => {
   assert.deepEqual(commands.map(command => command.name), ["soundsticker", "soundaudio"]);
@@ -21,107 +29,79 @@ test("pending sound sticker handler leaves unrelated messages untouched", async 
   assert.equal(handled, false);
 });
 
-test("all created sound stickers use a square crop and Toluwalase Gothic pack branding", () => {
+test("all created sound stickers retain Toluwalase pack branding and square crop", () => {
   assert.equal(SOUND_STICKER_BRANDING.fit, "cover");
   assert.equal(SOUND_STICKER_BRANDING.packName, "𝕿𝖔𝖑𝖚𝖜𝖆𝖑𝖆𝖘𝖊");
   assert.equal(SOUND_STICKER_BRANDING.publisher, "Toluwalase Studios");
 });
 
-test("sound sticker sender preserves the exact audio hash and EXIF metadata", async () => {
-  const { readFile } = await import("node:fs/promises");
-  const worker = await readFile(new URL("../workers/sound-sticker-worker.js", import.meta.url), "utf8");
-  const command = await readFile(new URL("../commands/custom/sound-sticker.js", import.meta.url), "utf8");
-  for (const value of ["createSoundSticker(options)", "parseWebpInfo", "soundSha256", "audio/ogg; codecs=opus"]) {
-    assert.ok(worker.includes(value), "Missing synchronized conversion validation: " + value);
-  }
-  assert.ok(!worker.includes("encodeWhatsAppOpus"));
-  assert.ok(!worker.includes("targetDurationSec: audioSeconds"));
-  assert.ok(command.includes("audioMessage: audioPrepared.audioMessage"));
-});
-
-test("sound sticker codec round-trips the native field-134 audio envelope", async () => {
-  const { proto } = await import("@whiskeysockets/baileys");
-  const {
-    extractSoundStickerInfo,
-    installSoundStickerCodec,
-    registerPendingSoundSticker
-  } = await import("wa-sound-sticker");
-  installSoundStickerCodec(proto);
-
-  const audioMessage = proto.Message.AudioMessage.create({
-    url: "https://cdn.example/audio.ogg",
-    mimetype: "audio/ogg; codecs=opus",
-    seconds: 2,
-    mediaKey: Buffer.alloc(32, 3),
-    fileSha256: Buffer.alloc(32, 4),
-    fileEncSha256: Buffer.alloc(32, 5),
-    fileLength: 123
-  });
-  const stickerMessage = proto.Message.StickerMessage.create({
-    url: "https://cdn.example/sticker.webp",
-    mimetype: "image/webp",
-    mediaKey: Buffer.alloc(32, 6),
-    fileSha256: Buffer.alloc(32, 7),
-    fileEncSha256: Buffer.alloc(32, 8),
-    width: 512,
-    height: 512,
-    isAnimated: true
-  });
-  registerPendingSoundSticker(stickerMessage, {
-    audioBytes: proto.Message.AudioMessage.encode(audioMessage).finish(),
-    emojis: "🔊"
-  });
-
-  const encoded = proto.Message.encode(proto.Message.create({ stickerMessage })).finish();
-  const decoded = proto.Message.decode(encoded);
-  const info = extractSoundStickerInfo(decoded);
-  assert.equal(info?.hasAudio, true);
-  assert.equal(info?.audioMessage?.mimetype, "audio/ogg; codecs=opus");
-  assert.equal(info?.stickerMessage?.width, 512);
-});
-
-test("native Baileys schema round-trips the real field-134 sound-sticker envelope", async () => {
-  const { proto } = await import("@whiskeysockets/baileys");
-  const sample = proto.Message.fromObject({
-    audioStickerMessage: {
-      message: {
-        stickerMessage: {
-          mimetype: "image/webp",
-          width: 512,
-          height: 512,
-          isAnimated: true,
-          premium: 0,
-          emojis: "🔊",
-          audioMessage: {
-            url: "https://mmg.whatsapp.net/audio.ogg",
-            mimetype: "audio/ogg; codecs=opus",
-            seconds: 4,
-            fileLength: 1234,
-            mediaKey: Buffer.alloc(32, 9),
-            fileSha256: Buffer.alloc(32, 10),
-            fileEncSha256: Buffer.alloc(32, 11),
-            directPath: "/v/t62.7117-24/audio"
-          }
-        }
+test("official sender relays a real field-134 sound sticker with separate sticker and audio uploads", async () => {
+  const directory = await mkdtemp(path.join(tmpdir(), "tolu-native-sound-send-"));
+  try {
+    const imagePath = path.join(directory, "source.png");
+    const audioPath = path.join(directory, "source.wav");
+    await sharp({ create: { width: 320, height: 240, channels: 4, background: { r: 20, g: 130, b: 70, alpha: 1 } } }).png().toFile(imagePath);
+    execFileSync(ffmpegPath, ["-y", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=500:duration=1.5", "-ar", "48000", "-ac", "1", audioPath], { timeout: 30000, stdio: "ignore" });
+    const media = await createSoundSticker({
+      filePath: imagePath,
+      audioPath,
+      maxDurationSec: 5,
+      packName: SOUND_STICKER_BRANDING.packName,
+      publisher: SOUND_STICKER_BRANDING.publisher,
+      fit: SOUND_STICKER_BRANDING.fit,
+      emojis: ["🔊"]
+    });
+    const uploadedTypes = [];
+    const relayed = [];
+    const sock = {
+      authState: { creds: { me: { id: "100@s.whatsapp.net" } } },
+      user: { id: "100@s.whatsapp.net" },
+      async waUploadToServer(_stream, { mediaType }) {
+        uploadedTypes.push(mediaType);
+        return { mediaUrl: "https://mmg.whatsapp.net/" + mediaType + "/test", directPath: "/" + mediaType + "/test" };
+      },
+      async relayMessage(jid, message, options) {
+        assert.ok(message.stickerMessage, "Baileys must classify the outer message as a sticker");
+        const wireBytes = proto.Message.encode(message).finish();
+        relayed.push({ jid, message, options, wireBytes });
       }
-    }
-  });
-  const encoded = proto.Message.encode(sample).finish();
-  const decoded = proto.Message.decode(encoded);
-  const sticker = decoded.audioStickerMessage?.message?.stickerMessage;
-  assert.ok(sticker, "Missing native field-134 sticker envelope");
-  assert.equal(sticker.audioMessage?.mimetype, "audio/ogg; codecs=opus");
-  assert.equal(sticker.audioMessage?.seconds, 4);
-  assert.equal(sticker.width, 512);
-  assert.ok(encoded.includes(Buffer.from([0xb2, 0x08])), "Encoded message must contain field 134");
+    };
+    const sent = await sendSoundSticker(sock, "200@s.whatsapp.net", {
+      webpBuffer: media.webpBuffer,
+      audioBuffer: media.audioBuffer,
+      audioSeconds: media.audioSeconds,
+      audioMimetype: media.audioMimetype,
+      soundSha256: media.soundSha256,
+      exifMeta: media.exifMeta,
+      width: media.width,
+      height: media.height,
+      isAnimated: media.isAnimated,
+      emojis: media.emojis,
+      packName: SOUND_STICKER_BRANDING.packName,
+      publisher: SOUND_STICKER_BRANDING.publisher
+    });
+    assert.equal(sent.hasAudio, true);
+    assert.deepEqual(uploadedTypes, ["audio", "sticker"]);
+    assert.equal(relayed.length, 1);
+    const fields = scanWireFields(relayed[0].wireBytes);
+    assert.ok(fields.some(field => field.fieldNum === 134), "wire payload must contain native audioStickerMessage field 134");
+    const decoded = proto.Message.decode(relayed[0].wireBytes);
+    const info = extractSoundStickerInfo(decoded);
+    assert.equal(info.hasAudio, true);
+    assert.equal(info.audioMimetype, "audio/ogg; codecs=opus");
+    assert.equal(info.emojis, "🔊");
+    assert.equal(info.stickerMessage.width, 512);
+    assert.equal(info.stickerMessage.height, 512);
+  } finally {
+    await rm(directory, { recursive: true, force: true });
+  }
 });
 
-test("sound sticker command uses the native Baileys audioStickerMessage send path", async () => {
+test("sound sticker command uses the supported wa-sound-sticker sender, not a hand-built top-level wrapper", async () => {
   const { readFile } = await import("node:fs/promises");
   const command = await readFile(new URL("../commands/custom/sound-sticker.js", import.meta.url), "utf8");
-  assert.ok(command.includes("prepareWAMessageMedia"));
-  assert.ok(command.includes("generateWAMessageFromContent"));
-  assert.ok(command.includes("audioStickerMessage:"));
-  assert.ok(command.includes("audioMessage: audioPrepared.audioMessage"));
-  assert.ok(!command.includes("sendSoundSticker(sock"), "Do not route outbound audio through the old pending WeakMap sender.");
+  assert.match(command, /sendSoundSticker\(sock, jid/);
+  assert.match(command, /webpBuffer: media\.webpBuffer/);
+  assert.match(command, /audioBuffer: media\.audioBuffer/);
+  assert.doesNotMatch(command, /generateWAMessageFromContent|audioStickerMessage:\s*\{/);
 });
