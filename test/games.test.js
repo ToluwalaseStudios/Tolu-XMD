@@ -41,3 +41,16 @@ test("arcade contains responsive playable touch games with offline assets", asyn
   assert.ok(html.includes("g.fillRect(29,65,302,455)"), "Highway should use a straight, parallel road.");
   assert.ok(!html.includes("Neon Snake") && !html.includes("Memory Matrix"), "Old placeholder games must remain removed.");
 });
+
+test("arcade reserves visible rows for movement and difficulty controls inside the fixed WhatsApp viewport", async () => {
+  const html = await readFile(htmlPath, "utf8");
+  assert.match(html, /grid-template-rows:\s*auto auto minmax\(0,1fr\) auto auto auto/);
+  assert.match(html, /#arcade \.controls\{min-height:46px;flex:none\}/);
+  assert.match(html, /#arcade #difficultyBar\{min-height:32px;flex:none\}/);
+  assert.match(html, /\.controls\{[^}]*display:grid;grid-template-columns:repeat\(3,minmax\(0,1fr\)\)/);
+  assert.match(html, /id="carControls"[\s\S]*?STEER LEFT[\s\S]*?BRAKE[\s\S]*?STEER RIGHT/);
+  assert.match(html, /id="spaceControls"[\s\S]*?LEFT[\s\S]*?THRUST[\s\S]*?RIGHT/);
+  assert.match(html, /id="difficultyBar"[\s\S]*?EASY[\s\S]*?NORMAL[\s\S]*?HARD/);
+  assert.match(html, /chooseCar'\)\.onclick/);
+  assert.match(html, /chooseSpace'\)\.onclick/);
+});
