@@ -251,7 +251,7 @@ export default [
     if (!group) return;
     await ctx.sock.groupUpdateSubject(ctx.jid, name);
     await ctx.reply("✅ Group name updated.");
-  }, ["setname"]),
+  }),
   makeGroupCommand("groupdesc", "Change the group description (group-admin only).", async ctx => {
     const description = safeText(ctx.args, 500);
     if (!description) throw new Error("Usage: " + ctx.config.prefix + "groupdesc New group description");
