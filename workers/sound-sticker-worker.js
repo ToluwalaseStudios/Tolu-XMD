@@ -81,7 +81,9 @@ try {
     ...options,
     useVideoAudio: false,
     audioPath: null,
-    audioUrl: null
+    audioUrl: null,
+    ffmpegBin: options.ffmpegBin || ffmpegStatic,
+    ffprobeBin: options.ffprobeBin || ffprobeStatic?.path || "ffprobe"
   };
   const media = await createSoundSticker(visualOptions);
 
