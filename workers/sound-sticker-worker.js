@@ -15,6 +15,14 @@ import {
 
 const FFMPEG_BIN = typeof ffmpegStatic === "string" ? ffmpegStatic : ffmpegStatic?.path || "ffmpeg";
 const FFPROBE_BIN = typeof ffprobeStatic === "string" ? ffprobeStatic : ffprobeStatic?.path || "ffprobe";
+const bundledBinaryDirectories = [FFMPEG_BIN, FFPROBE_BIN]
+  .filter(binary => path.isAbsolute(binary))
+  .map(binary => path.dirname(binary));
+if (bundledBinaryDirectories.length) {
+  process.env.PATH = [...new Set([...bundledBinaryDirectories, process.env.PATH || ""])]
+    .filter(Boolean)
+    .join(path.delimiter);
+}
 
 function run(binary, args, label) {
   try {
