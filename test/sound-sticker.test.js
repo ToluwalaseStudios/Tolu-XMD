@@ -31,11 +31,11 @@ test("sound sticker sender preserves the exact audio hash and EXIF metadata", as
   const { readFile } = await import("node:fs/promises");
   const worker = await readFile(new URL("../workers/sound-sticker-worker.js", import.meta.url), "utf8");
   const command = await readFile(new URL("../commands/custom/sound-sticker.js", import.meta.url), "utf8");
-  for (const value of ["OggS", "OpusHead", "buildWhatsAppStickerMeta", "audio/ogg; codecs=opus"]) {
-    assert.ok(worker.includes(value), "Missing audio validation: " + value);
+  for (const value of ["createSoundSticker(options)", "parseWebpInfo", "soundSha256", "audio/ogg; codecs=opus"]) {
+    assert.ok(worker.includes(value), "Missing synchronized conversion validation: " + value);
   }
-  assert.ok(worker.includes("soundSha256"));
-  assert.ok(worker.includes("transcodeToStickerWebp"));
+  assert.ok(!worker.includes("encodeWhatsAppOpus"));
+  assert.ok(!worker.includes("targetDurationSec: audioSeconds"));
   assert.ok(command.includes("audioMessage: audioPrepared.audioMessage"));
 });
 
