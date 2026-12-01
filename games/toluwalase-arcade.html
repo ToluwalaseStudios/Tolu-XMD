@@ -92,7 +92,7 @@ car.spawn+=dt;if(car.spawn>cfg.carSpawn&&car.traffic.length<cfg.trafficMaxCount)
 car.traffic.forEach(v=>v.y+=(car.speed*.022+v.speed)*dt);car.traffic=car.traffic.filter(v=>v.y<570);
 car.coins.forEach(c=>c.y+=(car.speed*.022)*dt);car.coins=car.coins.filter(c=>c.y<560);
 if(Math.random()<.004*dt)car.coins.push({lane:Math.floor(rnd(0,3)),y:65});
-const px=car.x,py=350;
+const px=car.x,py=405;
 for(const v of car.traffic){const ox=roadX(v.lane,v.y);if(Math.abs(px-ox)<27&&Math.abs(py-v.y)<48){endRun('Traffic collision.');return;}}
 for(let i=car.coins.length-1;i>=0;i--){const c=car.coins[i],cx=roadX(c.lane,c.y);if(Math.hypot(px-cx,py-c.y)<28){score+=100;car.coins.splice(i,1);}}
 }
@@ -107,7 +107,7 @@ for(let lane=1;lane<=2;lane++){const x=29+302*lane/3;for(let i=0;i<10;i++){const
 g.fillStyle='#aab5bf';g.fillRect(17,65,2,455);g.fillRect(341,65,2,455);
 for(let i=0;i<12;i++){const y=(i*55+car.road*3.2)%560;g.fillStyle='#f3c66e';g.fillRect(5,y,3,14);g.fillRect(352,y,3,14);}
 }
-function drawCarGame(){drawRoad();car.coins.forEach(c=>{const x=roadX(c.lane,c.y);g.save();g.translate(x,c.y);g.shadowColor='#ffc75a';g.shadowBlur=12;g.fillStyle='#ffd36e';g.beginPath();g.arc(0,0,8,0,Math.PI*2);g.fill();g.fillStyle='#fff2c7';g.fillRect(-2,-5,4,10);g.restore();});car.traffic.forEach(v=>carSprite(roadX(v.lane,v.y),v.y,.8,v.color,0));carSprite(car.x,350,1.03,'#13b98b',keys.left?-.09:keys.right?.09:0);
+function drawCarGame(){drawRoad();car.coins.forEach(c=>{const x=roadX(c.lane,c.y);g.save();g.translate(x,c.y);g.shadowColor='#ffc75a';g.shadowBlur=12;g.fillStyle='#ffd36e';g.beginPath();g.arc(0,0,8,0,Math.PI*2);g.fill();g.fillStyle='#fff2c7';g.fillRect(-2,-5,4,10);g.restore();});car.traffic.forEach(v=>carSprite(roadX(v.lane,v.y),v.y,.8,v.color,0));carSprite(car.x,405,1.03,'#13b98b',keys.left?-.09:keys.right?.09:0);
 g.fillStyle='#06111caa';rounded(12,12,98,32,10);g.fill();g.fillStyle='#fff';g.font='bold 11px system-ui';g.fillText(Math.round(car.speed)+' KM/H',23,32);g.fillStyle='#a9bac7';g.font='9px system-ui';g.fillText('DIST '+Math.floor(car.distance)+' M',240,30);}
 let ship={x:180,y:365,vx:0,vy:0,rocks:[],crystals:[],stars:[],spawn:0,shield:3,travel:0};
 function initSpace(){ship={x:180,y:405,vx:0,vy:0,rocks:[],bullets:[],crystals:[],stars:Array.from({length:75},()=>({x:rnd(0,W),y:rnd(0,H),s:rnd(.5,1.8),v:rnd(.5,1.5)})),spawn:0,fireTimer:0,shield:4,travel:0,pulse:0,pulseTimer:0};}
