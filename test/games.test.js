@@ -17,5 +17,5 @@ test("arcade file contains three touch-friendly offline games", async () => {
   for (const phrase of ["Space Defender", "Neon Snake", "Memory Matrix", "pointerdown", "pointermove", "OFFLINE PLAY"]) {
     assert.ok(html.includes(phrase), "Missing arcade feature: " + phrase);
   }
-  assert.ok(!/https?:\\/\\//i.test(html), "Arcade should not require remote assets or services.");
+  assert.ok(!html.includes("https://") && !html.includes("http://"), "Arcade should not require remote assets or services.");
 });
