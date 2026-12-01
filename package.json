@@ -19,7 +19,7 @@
     "@whiskeysockets/baileys": "7.0.0-rc14",
     "ffmpeg-static": "^5.2.0",
     "ffprobe-static": "^3.1.0",
-    "wa-sound-sticker": "1.0.0",
+    "wa-sound-sticker": "github:alkhrzmy/wa-sound-sticker#5ffe38bad5434e94a62b3a5ddc26580c8a8844ff",
     "dotenv": "^16.6.1",
     "pg": "^8.16.3",
     "pino": "^9.7.0"
