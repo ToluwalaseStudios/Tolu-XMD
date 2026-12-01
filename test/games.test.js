@@ -23,9 +23,8 @@ test("inline arcade contains two detailed touch-controlled games", async () => {
   for (const phrase of [
     "VELOCITY RUN", "SPACE RUSH", "carSprite(", "asteroid(", "drawShip(",
     "STEER LEFT", "BRAKE", "THRUST", "pointerdown", "pointermove",
-    "Asteroid impact", "Traffic collision", "OggS"
+    "Asteroid impact", "Traffic collision"
   ]) {
-    if (phrase === "OggS") continue;
     assert.ok(html.includes(phrase), "Missing game feature: " + phrase);
   }
   assert.ok(!html.includes("https://") && !html.includes("http://"), "Inline game must not rely on network assets.");
