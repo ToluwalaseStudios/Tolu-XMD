@@ -35,7 +35,7 @@ test("sound sticker sender preserves the exact audio hash and EXIF metadata", as
     assert.ok(worker.includes(value), "Missing audio validation: " + value);
   }
   assert.ok(worker.includes("soundSha256"));
-  assert.ok(worker.includes("injectWhatsAppExif"));
+  assert.ok(worker.includes("transcodeToStickerWebp"));
   assert.ok(command.includes("audioMessage: audioPrepared.audioMessage"));
 });
 
