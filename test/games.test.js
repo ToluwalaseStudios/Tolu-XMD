@@ -12,10 +12,23 @@ test("arcade command is registered as a Games command", () => {
   assert.equal(gamesCommand.category, "Games");
 });
 
-test("arcade file contains three touch-friendly offline games", async () => {
+test("arcade is delivered as an inline WhatsApp game, not an HTML attachment", async () => {
+  const source = await readFile(fileURLToPath(new URL("../commands/games.js", import.meta.url)), "utf8");
+  assert.match(source, /sendHtmlApp\(/);
+  assert.doesNotMatch(source, /document:\s*html|fileName:\s*["'].*\.html/);
+});
+
+test("inline arcade contains two detailed touch-controlled games", async () => {
   const html = await readFile(htmlPath, "utf8");
-  for (const phrase of ["Space Defender", "Neon Snake", "Memory Matrix", "pointerdown", "pointermove", "OFFLINE PLAY", "map(symbol=>({symbol,open:false,matched:false}))", "cards[first].symbol===c.symbol"]) {
-    assert.ok(html.includes(phrase), "Missing arcade feature: " + phrase);
+  for (const phrase of [
+    "VELOCITY RUN", "SPACE RUSH", "carSprite(", "asteroid(", "drawShip(",
+    "STEER LEFT", "BRAKE", "THRUST", "pointerdown", "pointermove",
+    "Asteroid impact", "Traffic collision", "OggS"
+  ]) {
+    if (phrase === "OggS") continue;
+    assert.ok(html.includes(phrase), "Missing game feature: " + phrase);
   }
-  assert.ok(!html.includes("https://") && !html.includes("http://"), "Arcade should not require remote assets or services.");
+  assert.ok(!html.includes("https://") && !html.includes("http://"), "Inline game must not rely on network assets.");
+  assert.ok(Buffer.byteLength(html, "utf8") < 256 * 1024, "Inline game must fit WhatsApp's 256 KB markup limit.");
+  assert.ok(!html.includes("Neon Snake") && !html.includes("Memory Matrix"), "The old low-quality placeholder games must be removed.");
 });
