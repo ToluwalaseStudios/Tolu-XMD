@@ -29,7 +29,7 @@ test("arcade contains responsive playable touch games with offline assets", asyn
     "STEER LEFT", "BRAKE", "THRUST", "pointerdown", "pointermove",
     "Asteroid impact", "Traffic collision", "data-difficulty", "difficultySettings",
     "spaceMaxRocks", "pulseTimer", "EASY", "NORMAL", "HARD",
-    "height:100%;max-height:100%", "trafficMaxCount", "fireTimer", "ship.bullets", "DESTROY ASTEROIDS"
+    "height:100%;min-height:0;max-height:100%", "trafficMaxCount", "fireTimer", "ship.bullets", "DESTROY ASTEROIDS"
   ]) {
     assert.ok(html.includes(phrase), "Missing game feature: " + phrase);
   }
