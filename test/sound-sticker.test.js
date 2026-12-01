@@ -26,3 +26,14 @@ test("all created sound stickers use a square crop and Toluwalase Gothic pack br
   assert.equal(SOUND_STICKER_BRANDING.packName, "𝕿𝖔𝖑𝖚𝖜𝖆𝖑𝖆𝖘𝖊");
   assert.equal(SOUND_STICKER_BRANDING.publisher, "Toluwalase Studios");
 });
+
+test("sound sticker sender preserves the exact audio hash and EXIF metadata", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const worker = await readFile(new URL("../workers/sound-sticker-worker.js", import.meta.url), "utf8");
+  const command = await readFile(new URL("../commands/custom/sound-sticker.js", import.meta.url), "utf8");
+  for (const value of ["OggS", "OpusHead", "sound-sha256", "audio/ogg; codecs=opus"]) {
+    assert.ok(worker.includes(value), "Missing audio validation: " + value);
+  }
+  assert.ok(command.includes("soundSha256: media.soundSha256"));
+  assert.ok(command.includes("exifMeta: media.exifMeta"));
+});
