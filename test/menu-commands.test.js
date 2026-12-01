@@ -16,7 +16,7 @@ test("selected commands load without collisions and excluded modules stay inacti
     "version", "jid", "whoami", "calc", "poll", "coinflip", "dice",
     "8ball", "choose", "trivia", "triviaarena", "riddle", "activity", "vv", "vv2",
     "play", "song", "ytaudio", "ytvideo",
-    "mode", "setprefix", "upload", "claude", "deepai", "chatgpt", "gemini", "buildapp", "wormgpt", "moviebox", "txt2video", "fetch", "clideo", "gemtts", "woman1", "woman2", "woman3", "man1", "man2", "man3", "captts"
+    "mode", "setprefix", "setname", "setbio", "upload", "claude", "deepai", "chatgpt", "gemini", "buildapp", "wormgpt", "moviebox", "txt2video", "fetch", "clideo", "gemtts", "woman1", "woman2", "woman3", "man1", "man2", "man3", "captts"
   ]) {
     assert.ok(lookup.has(name), "missing retained command " + name);
   }
@@ -52,11 +52,18 @@ test("menu contains each configured section in order and omits command descripti
   assert.ok(menu.includes(config.prefix + "mode"));
   assert.ok(menu.includes(config.prefix + "fetch"));
   assert.ok(menu.includes(config.prefix + "txt2video"));
-  for (const name of ["song", "play", "ytaudio", "ytvideo"]) {
+  for (const name of ["song", "play", "ytaudio", "ytvideo", "setname", "setbio"]) {
     assert.ok(menu.includes(config.prefix + name), "menu is missing !" + name);
   }
+  for (const command of commands.filter(item => !item.hidden && !/\s/.test(item.name))) {
+    assert.ok(menu.includes("┃ ◈ " + config.prefix + command.name),
+      "menu is missing registered top-level command !" + command.name);
+  }
+  for (const command of commands.filter(item => !item.hidden && /\s/.test(item.name))) {
+    assert.equal(menu.includes("┃ ◈ " + config.prefix + command.name), false,
+      "subcommand should remain under its parent: " + command.name);
+  }
   assert.equal(menu.includes(config.prefix + "video"), false, "old !video entry must not appear");
-  assert.equal(menu.includes("OTHER COMMANDS"), false);
   assert.equal(menu.includes("AI & CHAT"), false);
   assert.equal(menu.includes("AI MEDIA"), false);
   assert.equal(menu.includes(" — Show"), false);
