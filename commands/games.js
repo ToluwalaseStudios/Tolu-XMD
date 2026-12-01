@@ -15,7 +15,7 @@ const gamesCommand = {
     const markup = await readFile(arcadePath, "utf8");
     await sendHtmlApp(ctx.sock, ctx.jid, markup, {
       title: "♛ TOLUWALASE XMD ARCADE",
-      height: 850,
+      height: 680,
       maxBytes: 256 * 1024,
       bypassDownload: true
     });
