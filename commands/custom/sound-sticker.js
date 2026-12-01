@@ -1,0 +1,223 @@
+import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { tmpdir } from "node:os";
+import path from "node:path";
+import { downloadMediaMessage } from "@whiskeysockets/baileys";
+import {
+  createSoundSticker,
+  downloadSoundSticker,
+  extractSoundStickerInfo,
+  sendSoundSticker
+} from "wa-sound-sticker";
+import { resolveQuotedMessage } from "./vv.js";
+import { unwrapMessage } from "../../lib/message-utils.js";
+
+const pendingSessions = new Map();
+const PENDING_TTL_MS = 3 * 60 * 1000;
+const MAX_PENDING_SESSIONS = 32;
+const MAX_MEDIA_BYTES = 25 * 1024 * 1024;
+
+function sessionKey(jid, senderJid) {
+  return String(jid || "") + "|" + String(senderJid || "");
+}
+
+function prunePendingSessions() {
+  const now = Date.now();
+  for (const [key, entry] of pendingSessions) {
+    if (entry.expiresAt <= now) pendingSessions.delete(key);
+  }
+  while (pendingSessions.size > MAX_PENDING_SESSIONS) {
+    pendingSessions.delete(pendingSessions.keys().next().value);
+  }
+}
+
+async function withTempDirectory(run) {
+  const directory = await mkdtemp(path.join(tmpdir(), "tolu-sound-sticker-"));
+  try {
+    return await run(directory);
+  } finally {
+    await rm(directory, { recursive: true, force: true }).catch(() => {});
+  }
+}
+
+async function downloadMessageBuffer(sock, message) {
+  const buffer = await downloadMediaMessage(
+    message,
+    "buffer",
+    {},
+    { reuploadRequest: original => sock.updateMediaMessage(original) }
+  );
+  if (!Buffer.isBuffer(buffer) || !buffer.length) {
+    throw new Error("WhatsApp did not return the media data.");
+  }
+  if (buffer.length > MAX_MEDIA_BYTES) {
+    throw new Error("The replied media is too large to process (25 MB maximum).");
+  }
+  return buffer;
+}
+
+async function createFromVideo(sock, jid, videoBuffer) {
+  return withTempDirectory(async directory => {
+    const videoPath = path.join(directory, "source-video.mp4");
+    await writeFile(videoPath, videoBuffer);
+    const media = await createSoundSticker({
+      filePath: videoPath,
+      useVideoAudio: true,
+      maxDurationSec: 10,
+      packName: "Toluwalase XMD",
+      publisher: "Toluwalase Studios",
+      emojis: ["🔊"],
+      fit: "contain"
+    });
+    await sendSoundSticker(sock, jid, {
+      webpBuffer: media.webpBuffer,
+      audioBuffer: media.audioBuffer,
+      audioSeconds: media.audioSeconds,
+      audioMimetype: media.audioMimetype,
+      isAnimated: true,
+      emojis: media.emojis,
+      logger: sock.logger
+    });
+  });
+}
+
+async function createFromStickerAndAudio(sock, jid, stickerBuffer, audioBuffer) {
+  return withTempDirectory(async directory => {
+    const stickerPath = path.join(directory, "source-sticker.webp");
+    const audioPath = path.join(directory, "source-audio");
+    await Promise.all([
+      writeFile(stickerPath, stickerBuffer),
+      writeFile(audioPath, audioBuffer)
+    ]);
+    const media = await createSoundSticker({
+      filePath: stickerPath,
+      audioPath,
+      maxDurationSec: 10,
+      packName: "Toluwalase XMD",
+      publisher: "Toluwalase Studios",
+      emojis: ["🔊"],
+      fit: "contain"
+    });
+    await sendSoundSticker(sock, jid, {
+      webpBuffer: media.webpBuffer,
+      audioBuffer: media.audioBuffer,
+      audioSeconds: media.audioSeconds,
+      audioMimetype: media.audioMimetype,
+      isAnimated: true,
+      emojis: media.emojis,
+      logger: sock.logger
+    });
+  });
+}
+
+/**
+ * Called by the runtime before text-command filtering. This allows the second
+ * audio message in the sticker-reply workflow to complete even though it has
+ * no command text. Only the sender who opened the pending session can finish it.
+ */
+export async function handlePendingSoundStickerAudio({ sock, jid, msg, senderJid, reply }) {
+  prunePendingSessions();
+  const body = unwrapMessage(msg?.message);
+  if (!body?.audioMessage) return false;
+
+  const key = sessionKey(jid, senderJid);
+  const pending = pendingSessions.get(key);
+  if (!pending) return false;
+
+  pendingSessions.delete(key);
+  try {
+    const audioBuffer = await downloadMessageBuffer(sock, msg);
+    await createFromStickerAndAudio(sock, jid, pending.stickerBuffer, audioBuffer);
+    await reply({ text: "🔊 Your sound sticker is ready." });
+  } catch (error) {
+    const detail = String(error?.message || error).replace(/[\r\n\t]+/g, " ").slice(0, 180);
+    await reply({ text: "⚠️ I couldn't create the sound sticker: " + detail });
+  }
+  return true;
+}
+
+const soundStickerCommand = {
+  name: "soundsticker",
+  aliases: ["soundstick"],
+  category: "Media & Tools",
+  description: "Create a sound sticker from a video or pair an animated sticker with your next audio message.",
+  run: async ctx => {
+    const reference = resolveQuotedMessage(ctx);
+    if (!reference?.message?.message) {
+      await ctx.reply(
+        "Reply to a video to use its original sound, or reply to an animated sticker and then send an audio/voice message."
+      );
+      return;
+    }
+
+    const body = unwrapMessage(reference.message.message);
+    if (body.videoMessage) {
+      await ctx.reply("⏳ Creating your sound sticker from the video…");
+      const videoBuffer = await downloadMessageBuffer(ctx.sock, reference.message);
+      await createFromVideo(ctx.sock, ctx.jid, videoBuffer);
+      await ctx.reply("🔊 Your sound sticker is ready.");
+      return;
+    }
+
+    if (body.stickerMessage) {
+      const existing = extractSoundStickerInfo(reference.message);
+      if (existing?.hasAudio) {
+        await ctx.reply("That sticker already has sound. Reply to it with " +
+          ctx.config.prefix + "soundaudio to extract its audio.");
+        return;
+      }
+
+      const stickerBuffer = await downloadMessageBuffer(ctx.sock, reference.message);
+      const key = sessionKey(ctx.jid, ctx.senderJid);
+      prunePendingSessions();
+      pendingSessions.set(key, {
+        stickerBuffer,
+        expiresAt: Date.now() + PENDING_TTL_MS
+      });
+      prunePendingSessions();
+      await ctx.reply(
+        "🎞️ Sticker received. Now send an audio file or voice note in this chat within 3 minutes. I'll combine it with the sticker."
+      );
+      return;
+    }
+
+    await ctx.reply("⚠️ Reply to a video or sticker with " + ctx.config.prefix + "soundsticker.");
+  }
+};
+
+const soundAudioCommand = {
+  name: "soundaudio",
+  category: "Media & Tools",
+  description: "Extract the audio attached to a WhatsApp sound sticker.",
+  run: async ctx => {
+    const reference = resolveQuotedMessage(ctx);
+    if (!reference?.message) {
+      await ctx.reply("Reply to a sound sticker with " + ctx.config.prefix + "soundaudio.");
+      return;
+    }
+
+    const info = extractSoundStickerInfo(reference.message);
+    if (!info?.hasAudio) {
+      await ctx.reply("⚠️ The replied sticker has no attached sound audio.");
+      return;
+    }
+
+    const result = await downloadSoundSticker(
+      reference.message,
+      {},
+      { reuploadRequest: original => ctx.sock.updateMediaMessage(original) }
+    );
+    if (!Buffer.isBuffer(result.audioBuffer) || !result.audioBuffer.length) {
+      await ctx.reply("⚠️ WhatsApp did not return the sticker's audio data.");
+      return;
+    }
+
+    await ctx.send({
+      audio: result.audioBuffer,
+      mimetype: "audio/ogg; codecs=opus",
+      ptt: false
+    });
+    await ctx.reply("✅ Sound sticker audio extracted.");
+  }
+};
+
+export default [soundStickerCommand, soundAudioCommand];
