@@ -3,14 +3,11 @@ import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Worker } from "node:worker_threads";
-import {
-  downloadMediaMessage,
-  generateWAMessageFromContent,
-  prepareWAMessageMedia
-} from "@whiskeysockets/baileys";
+import { downloadMediaMessage } from "@whiskeysockets/baileys";
 import {
   downloadSoundSticker,
-  extractSoundStickerInfo
+  extractSoundStickerInfo,
+  sendSoundSticker
 } from "wa-sound-sticker";
 import { resolveQuotedMessage } from "./vv.js";
 import { unwrapMessage } from "../../lib/message-utils.js";
@@ -67,11 +64,6 @@ async function downloadMessageBuffer(sock, message) {
   return buffer;
 }
 
-/**
- * Run the CPU-heavy FFmpeg/Sharp conversion in a worker so synchronous
- * transcoding cannot freeze Baileys' message dispatcher. The worker is
- * terminated on timeout and its temporary files are cleaned by the caller.
- */
 function createSoundStickerInWorker(options) {
   return new Promise((resolve, reject) => {
     const worker = new Worker(stickerWorkerUrl, { workerData: { options } });
@@ -123,53 +115,22 @@ async function sendCreatedSoundSticker(sock, jid, media) {
       media.exifMeta?.["sound-sha256"] !== actualHash) {
     throw new Error("The sticker audio does not match its embedded sound metadata.");
   }
-
-  const userJid = sock.authState?.creds?.me?.id || sock.user?.id;
-  if (!userJid) throw new Error("The connected WhatsApp session has no authenticated user ID.");
-
-  const uploadOptions = {
-    upload: sock.waUploadToServer,
-    logger: sock.logger,
-    jid
-  };
-  const [stickerPrepared, audioPrepared] = await Promise.all([
-    prepareWAMessageMedia({ sticker: media.webpBuffer }, uploadOptions),
-    prepareWAMessageMedia({
-      audio: media.audioBuffer,
-      mimetype: "audio/ogg; codecs=opus",
-      ptt: false,
-      seconds: media.audioSeconds
-    }, uploadOptions)
-  ]);
-  if (!stickerPrepared?.stickerMessage || !audioPrepared?.audioMessage) {
-    throw new Error("WhatsApp media upload did not return both sticker and audio message data.");
+  const sent = await sendSoundSticker(sock, jid, {
+    webpBuffer: media.webpBuffer,
+    audioBuffer: media.audioBuffer,
+    audioSeconds: media.audioSeconds,
+    audioMimetype: media.audioMimetype,
+    soundSha256: actualHash,
+    exifMeta: media.exifMeta,
+    width: media.width || 512,
+    height: media.height || 512,
+    isAnimated: true,
+    emojis: media.emojis || ["🔊"],
+    logger: sock.logger
+  });
+  if (!sent?.messageId || !sent.hasAudio || sent.width !== 512 || sent.height !== 512) {
+    throw new Error("WhatsApp did not confirm the native sound-sticker send payload.");
   }
-
-  // Send the actual native field-134 wrapper. Do not depend on a temporary
-  // WeakMap attachment surviving Baileys' internal message transformations.
-  const content = {
-    audioStickerMessage: {
-      message: {
-        stickerMessage: {
-          ...stickerPrepared.stickerMessage,
-          width: media.width || 512,
-          height: media.height || 512,
-          isAnimated: true,
-          premium: 0,
-          emojis: Array.isArray(media.emojis) ? media.emojis.join("") : "🔊",
-          audioMessage: audioPrepared.audioMessage
-        }
-      }
-    }
-  };
-  const waMessage = generateWAMessageFromContent(jid, content, { userJid });
-  const nativeSticker = waMessage?.message?.audioStickerMessage?.message?.stickerMessage;
-  if (!waMessage?.key?.id || !nativeSticker?.audioMessage?.url ||
-      nativeSticker.audioMessage.mimetype !== "audio/ogg; codecs=opus") {
-    throw new Error("The native WhatsApp sound-sticker protobuf was not built correctly.");
-  }
-
-  await sock.relayMessage(jid, waMessage.message, { messageId: waMessage.key.id });
 }
 
 async function createFromVideo(sock, jid, videoBuffer) {
@@ -212,11 +173,6 @@ function errorText(error) {
     .slice(0, 200);
 }
 
-/**
- * Called by the runtime before text-command filtering. This allows the second
- * audio message in the sticker-reply workflow to complete even though it has
- * no command text. Only the sender who opened the pending session can finish it.
- */
 export async function handlePendingSoundStickerAudio({ sock, jid, msg, senderJid, reply }) {
   prunePendingSessions();
   const body = unwrapMessage(msg?.message);
