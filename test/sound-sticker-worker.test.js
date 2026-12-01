@@ -1,21 +1,21 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { Worker } from "node:worker_threads";
-import { mkdtemp, rm } from "node:fs/promises";
+import { mkdtemp, rm, readFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { execFileSync } from "node:child_process";
 import ffmpegPath from "ffmpeg-static";
 import { createHash } from "node:crypto";
 
-test("video worker creates a playable-format two-pass Opus track linked to its animated sticker", async () => {
+test("sound sticker keeps video frames and extracted audio on the same source timeline", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "tolu-sound-test-"));
   const videoPath = path.join(directory, "source.mp4");
   try {
     execFileSync(ffmpegPath, [
       "-y", "-hide_banner", "-loglevel", "error",
-      "-f", "lavfi", "-i", "color=c=navy:s=320x240:d=2",
-      "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=2",
+      "-f", "lavfi", "-i", "testsrc2=size=320x240:rate=24:duration=2.4",
+      "-f", "lavfi", "-i", "sine=frequency=440:sample_rate=48000:duration=2.4",
       "-shortest", "-c:v", "mpeg4", "-pix_fmt", "yuv420p",
       "-c:a", "aac", "-b:a", "96k", videoPath
     ], { timeout: 30_000, stdio: "ignore" });
@@ -25,7 +25,7 @@ test("video worker creates a playable-format two-pass Opus track linked to its a
         workerData: { options: {
           filePath: videoPath,
           useVideoAudio: true,
-          maxDurationSec: 2,
+          maxDurationSec: 10,
           packName: "𝕿𝖔𝖑𝖚𝖜𝖆𝖑𝖆𝖘𝖊",
           publisher: "Toluwalase Studios",
           fit: "cover"
@@ -56,12 +56,11 @@ test("video worker creates a playable-format two-pass Opus track linked to its a
     assert.equal(result.width, 512);
     assert.equal(result.height, 512);
     assert.equal(result.isAnimated, true);
-    const workerSource = await (await import("node:fs/promises")).readFile(new URL("../workers/sound-sticker-worker.js", import.meta.url), "utf8");
-    assert.match(workerSource, /transcodeToStickerWebp/);
-    assert.match(workerSource, /hasAudio:\s*true/);
-    assert.match(workerSource, /fit: options.fit === "cover" \? "cover" : "contain"/);
-    assert.match(workerSource, /encodeWhatsAppOpus/);
     assert.ok(audio.length < 950_000);
+
+    const workerSource = await readFile(new URL("../workers/sound-sticker-worker.js", import.meta.url), "utf8");
+    assert.match(workerSource, /createSoundSticker\(options\)/);
+    assert.doesNotMatch(workerSource, /encodeWhatsAppOpus|targetDurationSec:\s*audioSeconds/);
   } finally {
     await rm(directory, { recursive: true, force: true });
   }
