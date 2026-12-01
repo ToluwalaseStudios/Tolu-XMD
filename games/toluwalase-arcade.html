@@ -5,7 +5,14 @@
 .hud{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.stat{background:linear-gradient(145deg,#1a2c40,#101b2a);border:1px solid #29445d;border-radius:12px;padding:7px 8px;text-align:center;min-width:0}.stat label{display:block;color:#91a9bf;font-size:8px;font-weight:900;letter-spacing:1.4px}.stat b{font-size:17px;font-weight:900;font-variant-numeric:tabular-nums}
 .stage{position:relative;flex:1;min-height:0;border:1px solid #31536d;border-radius:17px;overflow:hidden;background:#030911;box-shadow:0 12px 30px #0008}.stage canvas{width:100%;height:100%;display:block;touch-action:none}
 .overlay{position:absolute;inset:0;display:flex;flex-direction:column;justify-content:center;align-items:center;text-align:center;padding:22px;background:linear-gradient(180deg,#06101dcc,#07111de8)}.overlay.hidden{display:none}.eyebrow{color:var(--mint);font-size:9px;font-weight:900;letter-spacing:2px}.overlay h2{font-size:28px;line-height:1.05;margin:9px 0 7px;letter-spacing:-.7px}.overlay p{color:#b6c6d4;max-width:270px;font-size:12px;line-height:1.5;margin:0 0 17px}.overlay{padding-bottom:84px}.actions{display:flex;gap:8px;width:100%;max-width:290px}.action{flex:1;border:1px solid #3b637d;border-radius:12px;padding:13px 9px;background:#172b40;color:white;font-weight:900;font-size:12px;touch-action:manipulation}.action.primary{background:linear-gradient(135deg,#0b9d70,#21d5a0);border-color:#51e6b5;color:#041b16}.action.gold{background:linear-gradient(135deg,#a96927,#f5bb55);border-color:#ffd17c;color:#211406}
-.controls{position:absolute;z-index:5;left:12px;right:12px;bottom:12px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px}.ctrl{height:55px;border-radius:14px;border:1px solid #36536b;background:linear-gradient(145deg,#203a53,#122337);color:#f4f8fc;font-size:20px;font-weight:900;touch-action:none;user-select:none}.ctrl span{display:block;font-size:8px;letter-spacing:1.4px;color:#9eb3c5;margin-top:1px}.ctrl:active{background:#17634f;border-color:#3ee0ac}
+.controls{position:absolute;z-index:20;left:12px;right:12px;bottom:12px;display:grid;grid-template-columns:1fr 1fr 1fr;gap:8px;pointer-events:auto}
+#difficultyBar{position:absolute;z-index:20;left:12px;right:12px;bottom:78px;display:flex;gap:6px;align-items:center;justify-content:stretch;padding:7px 8px;border:1px solid #36536b;border-radius:13px;background:#071522ed;box-shadow:0 4px 16px #0009;pointer-events:auto}
+#difficultyBar .difficulty-label{font-size:8px;white-space:nowrap}
+#difficultyBar .mode{padding:8px 4px;font-size:9px;min-width:0}
+.overlay{z-index:2}
+#intro{padding-bottom:145px}
+#finish{z-index:3}
+.ctrl{height:55px;border-radius:14px;border:1px solid #36536b;background:linear-gradient(145deg,#203a53,#122337);color:#f4f8fc;font-size:20px;font-weight:900;touch-action:none;user-select:none}.ctrl span{display:block;font-size:8px;letter-spacing:1.4px;color:#9eb3c5;margin-top:1px}.ctrl:active{background:#17634f;border-color:#3ee0ac}
 .modebar{display:flex;gap:7px}.mode{flex:1;border:1px solid #2c465d;border-radius:11px;background:#101f30;color:#b8c9d8;padding:9px 5px;font-size:10px;font-weight:900;letter-spacing:.5px}.mode.active{background:#174a43;border-color:#35dba4;color:#eafff7}
 #difficultyBar{align-items:center}.difficulty-label{color:#8ea7bc;font-size:9px;font-weight:900;letter-spacing:1px;padding:0 3px}.mode.easy.active{background:#174a43}.mode.normal.active{background:#29466b;border-color:#65a9ff;color:#eef6ff}.mode.hard.active{background:#603b2c;border-color:#f0a16b;color:#fff2e8}
 .note{display:flex;justify-content:space-between;color:#7891a6;font-size:9px;padding:0 3px}.note b{color:#9db4c7}
@@ -42,8 +49,8 @@
     <button class="ctrl" data-control="up">▲<span>THRUST</span></button>
     <button class="ctrl" data-control="right">▶<span>RIGHT</span></button>
   </div>
-  </div>
   <div class="modebar" id="difficultyBar"><span class="difficulty-label">DIFFICULTY</span><button class="mode easy active" data-difficulty="easy">EASY</button><button class="mode normal" data-difficulty="normal">NORMAL</button><button class="mode hard" data-difficulty="hard">HARD</button></div>
+  </div>
   <div class="note"><span id="gameHint">TOUCH CONTROLS · <b>NO DOWNLOAD REQUIRED</b></span><span>𝕿𝖔𝖑𝖚𝖜𝖆𝖑𝖆𝖘𝖊♚</span></div>
 </div>
 <script>
