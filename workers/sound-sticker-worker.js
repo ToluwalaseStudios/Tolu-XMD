@@ -59,22 +59,6 @@ function encodeWhatsAppOpus(sourcePath, maxDurationSec) {
  * Encode the video visual independently. This avoids the previous double
  * metadata-injection path and explicitly enforces square animated WebP output.
  */
-function encodeSquareAnimatedVideo(filePath, durationSec, outputPath) {
-  const duration = Math.max(0.5, Math.min(10, Number(durationSec) || probeDuration(filePath) || 5));
-  run(FFMPEG_BIN, [
-    "-y", "-hide_banner", "-loglevel", "error",
-    "-i", filePath, "-t", String(duration), "-an",
-    "-vf", "fps=15,scale=512:512:force_original_aspect_ratio=increase,crop=512:512,setsar=1,format=rgba",
-    "-c:v", "libwebp_anim", "-loop", "0", "-q:v", "65",
-    outputPath
-  ], "ffmpeg");
-  const webp = readFileSync(outputPath);
-  const info = parseWebpInfo(webp);
-  if (!info.isAnimated || info.width !== 512 || info.height !== 512) {
-    throw new Error("Video encoder output check failed: " + info.width + "x" + info.height + ", animated=" + info.isAnimated + ".");
-  }
-  return webp;
-}
 
 try {
   const options = workerData.options || {};
@@ -93,23 +77,19 @@ try {
   let rawWebp;
   const directory = mkdtempSync(path.join(tmpdir(), "tolu-sound-webp-"));
   try {
-    if (options.useVideoAudio) {
-      rawWebp = encodeSquareAnimatedVideo(options.filePath, audioSeconds, path.join(directory, "square-animated.webp"));
-    } else {
-      const visual = await createSoundSticker({
-        ...options,
-        useVideoAudio: false,
-        audioPath: null,
-        audioUrl: null,
-        ffmpegBin: FFMPEG_BIN,
-        ffprobeBin: FFPROBE_BIN
-      });
-      rawWebp = visual.webpBuffer;
-    }
+    const visual = await createSoundSticker({
+      ...options,
+      useVideoAudio: false,
+      audioPath: null,
+      audioUrl: null,
+      ffmpegBin: FFMPEG_BIN,
+      ffprobeBin: FFPROBE_BIN
+    });
+    rawWebp = visual.webpBuffer;
   } finally { rmSync(directory, { recursive: true, force: true }); }
 
   const webpBuffer = injectWhatsAppExif(rawWebp, exifMeta, {
-    forceAnimatedDurationMs: audioSeconds * 1000
+    forceAnimatedDurationMs: options.useVideoAudio ? 0 : audioSeconds * 1000
   });
   const webpInfo = parseWebpInfo(webpBuffer);
   if (!webpInfo.isAnimated || webpInfo.width !== 512 || webpInfo.height !== 512) {
