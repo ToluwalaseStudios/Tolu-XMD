@@ -55,6 +55,12 @@ test("menu contains each configured section in order and omits command descripti
   for (const name of ["song", "play", "ytaudio", "ytvideo", "setname", "setbio"]) {
     assert.ok(menu.includes(config.prefix + name), "menu is missing !" + name);
   }
+  const ownerSectionStart = menu.indexOf("👑 OWNER TOOLS");
+  const nextSectionStart = menu.indexOf("╭━━〔", ownerSectionStart + 1);
+  const ownerSection = menu.slice(ownerSectionStart, nextSectionStart < 0 ? undefined : nextSectionStart);
+  for (const name of ["setprefix", "mode", "setname", "setbio"]) {
+    assert.ok(ownerSection.includes(config.prefix + name), "Owner Tools section is missing !" + name);
+  }
   for (const command of commands.filter(item => !item.hidden && !/\s/.test(item.name))) {
     assert.ok(menu.includes("┃ ◈ " + config.prefix + command.name),
       "menu is missing registered top-level command !" + command.name);
