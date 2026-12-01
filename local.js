@@ -20,6 +20,18 @@ if (mediaBinaryDirectories.length) {
     .filter(Boolean)
     .join(path.delimiter);
 }
+import ffmpegPath from "ffmpeg-static";
+import ffprobeStatic from "ffprobe-static";
+
+const ffprobePath = typeof ffprobeStatic === "string" ? ffprobeStatic : ffprobeStatic?.path;
+const mediaBinaryDirectories = [ffmpegPath, ffprobePath]
+  .filter(value => typeof value === "string" && value.length > 0)
+  .map(value => path.dirname(value));
+if (mediaBinaryDirectories.length) {
+  process.env.PATH = [...new Set([...mediaBinaryDirectories, process.env.PATH || ""])]
+    .filter(Boolean)
+    .join(path.delimiter);
+}
 
 
 async function inspectSessionDirectory(directory) {
