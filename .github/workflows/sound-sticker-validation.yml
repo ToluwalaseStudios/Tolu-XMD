@@ -25,6 +25,21 @@ jobs:
           node-version: 22
       - name: Install dependencies
         run: npm install --no-package-lock
+      - name: Verify bundled media encoders
+        run: |
+          node --input-type=module <<'NODE'
+          import ffmpegPath from "ffmpeg-static";
+          import ffprobeStatic from "ffprobe-static";
+          import { execFileSync } from "node:child_process";
+          const ffprobePath = typeof ffprobeStatic === "string" ? ffprobeStatic : ffprobeStatic?.path;
+          if (!ffmpegPath || !ffprobePath) throw new Error("Bundled FFmpeg/ffprobe binary is unavailable.");
+          const encoders = execFileSync(ffmpegPath, ["-hide_banner", "-encoders"], { encoding: "utf8" });
+          for (const encoder of ["libwebp_anim", "libopus"]) {
+            if (!encoders.includes(encoder)) throw new Error("Bundled FFmpeg is missing required encoder: " + encoder);
+          }
+          execFileSync(ffprobePath, ["-version"], { stdio: "ignore" });
+          console.log("Bundled FFmpeg includes libwebp_anim and libopus; ffprobe is executable.");
+          NODE
       - name: Run syntax checks
         run: npm run check
       - name: Run test suite
