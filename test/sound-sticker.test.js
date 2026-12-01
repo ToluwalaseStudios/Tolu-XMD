@@ -78,3 +78,39 @@ test("sound sticker codec round-trips the native field-134 audio envelope", asyn
   assert.equal(info?.audioMessage?.mimetype, "audio/ogg; codecs=opus");
   assert.equal(info?.stickerMessage?.width, 512);
 });
+
+test("native Baileys schema round-trips the real field-134 sound-sticker envelope", async () => {
+  const { proto } = await import("@whiskeysockets/baileys");
+  const sample = proto.Message.fromObject({
+    audioStickerMessage: {
+      message: {
+        stickerMessage: {
+          mimetype: "image/webp",
+          width: 512,
+          height: 512,
+          isAnimated: true,
+          premium: 0,
+          emojis: "🔊",
+          audioMessage: {
+            url: "https://mmg.whatsapp.net/audio.ogg",
+            mimetype: "audio/ogg; codecs=opus",
+            seconds: 4,
+            fileLength: 1234,
+            mediaKey: Buffer.alloc(32, 9),
+            fileSha256: Buffer.alloc(32, 10),
+            fileEncSha256: Buffer.alloc(32, 11),
+            directPath: "/v/t62.7117-24/audio"
+          }
+        }
+      }
+    }
+  });
+  const encoded = proto.Message.encode(sample).finish();
+  const decoded = proto.Message.decode(encoded);
+  const sticker = decoded.audioStickerMessage?.message?.stickerMessage;
+  assert.ok(sticker, "Missing native field-134 sticker envelope");
+  assert.equal(sticker.audioMessage?.mimetype, "audio/ogg; codecs=opus");
+  assert.equal(sticker.audioMessage?.seconds, 4);
+  assert.equal(sticker.width, 512);
+  assert.ok(encoded.includes(Buffer.from([0x92, 0x08])), "Encoded message must contain field 134");
+});
