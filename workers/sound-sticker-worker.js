@@ -1,20 +1,20 @@
-import { createHash, randomBytes } from "node:crypto";
+import { createHash } from "node:crypto";
 import { execFileSync } from "node:child_process";
 import { parentPort, workerData } from "node:worker_threads";
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import ffmpegStatic from "ffmpeg-static";
 import ffprobeStatic from "ffprobe-static";
-const FFMPEG_BIN = typeof ffmpegStatic === "string" ? ffmpegStatic : ffmpegStatic?.path || "ffmpeg";
-const FFPROBE_BIN = typeof ffprobeStatic === "string" ? ffprobeStatic : FFPROBE_BIN;
-
 import {
   buildWhatsAppStickerMeta,
   createSoundSticker,
   injectWhatsAppExif,
   parseWebpInfo
 } from "wa-sound-sticker";
+
+const FFMPEG_BIN = typeof ffmpegStatic === "string" ? ffmpegStatic : ffmpegStatic?.path || "ffmpeg";
+const FFPROBE_BIN = typeof ffprobeStatic === "string" ? ffprobeStatic : ffprobeStatic?.path || "ffprobe";
 
 function run(binary, args, label) {
   try {
