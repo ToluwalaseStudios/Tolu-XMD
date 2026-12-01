@@ -1,14 +1,46 @@
 import { setBotPrefix, getBotPrefix, getBotMode, setBotMode } from "../lib/bot-settings.js";
 import { normalizePhoneNumber } from "../lib/owner-utils.js";
 
-function isOwnerPersonalDm(ctx) {
-  if (!ctx.owner) return false;
-  const chat = String(ctx.jid || "");
-  if (chat.endsWith("@g.us") || chat.endsWith("@broadcast")) return false;
+export function isOwnerPersonalDm(ctx) {
+  if (!ctx?.owner) return false;
 
-  const chatNumber = normalizePhoneNumber(chat.split("@")[0].split(":")[0]);
-  const senderNumber = normalizePhoneNumber(ctx.senderJid);
-  return Boolean(chatNumber && senderNumber && chatNumber === senderNumber);
+  const key = ctx.msg?.key || {};
+  const chatJid = String(ctx.jid || key.remoteJid || "").trim().toLowerCase();
+  if (!chatJid || chatJid.endsWith("@g.us") || chatJid.endsWith("@broadcast") ||
+      chatJid === "status@broadcast" || chatJid === "newsletter") return false;
+
+  // WhatsApp may address a one-to-one chat using an LID while exposing the
+  // corresponding phone JID separately. Compare both identities rather than
+  // treating the numeric part of an @lid as a phone number.
+  const normalizeJid = value => {
+    const jid = String(value || "").trim().toLowerCase();
+    if (!jid.includes("@")) return "";
+    const [local, ...domain] = jid.split("@");
+    return local.split(":")[0] + "@" + domain.join("@");
+  };
+  const ownerJids = [
+    ctx.senderJid,
+    ctx.sock?.user?.id,
+    ctx.sock?.user?.lid,
+    key.senderPn
+  ].map(normalizeJid).filter(Boolean);
+  const chatJids = [
+    chatJid,
+    key.remoteJidAlt,
+    key.participantAlt
+  ].map(normalizeJid).filter(Boolean);
+
+  if (chatJids.some(chat => ownerJids.includes(chat))) return true;
+
+  // Phone-number equality is valid only for actual phone JIDs, never LIDs.
+  const phone = jid => jid.endsWith("@s.whatsapp.net")
+    ? jid.slice(0, -"@s.whatsapp.net".length).replace(/\\D/g, "")
+    : "";
+  const ownerPhones = new Set(ownerJids.map(phone).filter(Boolean));
+  return chatJids.some(chat => {
+    const number = phone(chat);
+    return number && ownerPhones.has(number);
+  });
 }
 
 function requireOwnerPersonalDm(ctx) {
