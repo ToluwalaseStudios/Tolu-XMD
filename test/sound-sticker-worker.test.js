@@ -56,6 +56,9 @@ test("video worker creates a playable-format two-pass Opus track linked to its a
     assert.equal(result.width, 512);
     assert.equal(result.height, 512);
     assert.equal(result.isAnimated, true);
+    const workerSource = await (await import("node:fs/promises")).readFile(new URL("../workers/sound-sticker-worker.js", import.meta.url), "utf8");
+    assert.match(workerSource, /scale=512:512:force_original_aspect_ratio=increase,crop=512:512/);
+    assert.match(workerSource, /encodeSquareAnimatedVideo/);
     assert.ok(audio.length < 950_000);
   } finally {
     await rm(directory, { recursive: true, force: true });
