@@ -1,9 +1,9 @@
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
+import { Worker } from "node:worker_threads";
 import { downloadMediaMessage } from "@whiskeysockets/baileys";
 import {
-  createSoundSticker,
   downloadSoundSticker,
   extractSoundStickerInfo,
   sendSoundSticker
@@ -15,6 +15,8 @@ const pendingSessions = new Map();
 const PENDING_TTL_MS = 3 * 60 * 1000;
 const MAX_PENDING_SESSIONS = 32;
 const MAX_MEDIA_BYTES = 25 * 1024 * 1024;
+const STICKER_WORKER_TIMEOUT_MS = 150_000;
+const stickerWorkerUrl = new URL("./sound-sticker-worker.js", import.meta.url);
 
 export const SOUND_STICKER_BRANDING = Object.freeze({
   packName: "𝕿𝖔𝖑𝖚𝖜𝖆𝖑𝖆𝖘𝖊",
@@ -61,26 +63,75 @@ async function downloadMessageBuffer(sock, message) {
   return buffer;
 }
 
+/**
+ * Run the CPU-heavy FFmpeg/Sharp conversion in a worker so synchronous
+ * transcoding cannot freeze Baileys' message dispatcher. The worker is
+ * terminated on timeout and its temporary files are cleaned by the caller.
+ */
+function createSoundStickerInWorker(options) {
+  return new Promise((resolve, reject) => {
+    const worker = new Worker(stickerWorkerUrl, { workerData: { options } });
+    let settled = false;
+    const timer = setTimeout(() => {
+      finish(new Error("Sound sticker conversion exceeded 150 seconds. Try a shorter or smaller video."));
+      void worker.terminate();
+    }, STICKER_WORKER_TIMEOUT_MS);
+
+    function finish(error, result) {
+      if (settled) return;
+      settled = true;
+      clearTimeout(timer);
+      if (error) reject(error);
+      else resolve({
+        ...result,
+        webpBuffer: Buffer.from(result.webpBuffer),
+        audioBuffer: result.audioBuffer ? Buffer.from(result.audioBuffer) : null
+      });
+    }
+
+    worker.once("message", result => {
+      if (!result?.ok) {
+        finish(new Error(result?.error || "Sticker conversion failed."));
+        return;
+      }
+      finish(null, result);
+    });
+    worker.once("error", error => finish(error));
+    worker.once("exit", code => {
+      if (!settled && code !== 0) finish(new Error("Sticker conversion worker stopped unexpectedly (code " + code + ")."));
+      else if (!settled) finish(new Error("Sticker conversion worker exited without returning a result."));
+    });
+  });
+}
+
+async function sendCreatedSoundSticker(sock, jid, media) {
+  if (!Buffer.isBuffer(media.webpBuffer) || !media.webpBuffer.length ||
+      !Buffer.isBuffer(media.audioBuffer) || !media.audioBuffer.length) {
+    throw new Error("The converter did not produce both the sticker and its audio.");
+  }
+  await sendSoundSticker(sock, jid, {
+    webpBuffer: media.webpBuffer,
+    audioBuffer: media.audioBuffer,
+    audioSeconds: media.audioSeconds,
+    audioMimetype: media.audioMimetype,
+    isAnimated: true,
+    emojis: media.emojis,
+    logger: sock.logger
+  });
+}
+
 async function createFromVideo(sock, jid, videoBuffer) {
   return withTempDirectory(async directory => {
     const videoPath = path.join(directory, "source-video.mp4");
     await writeFile(videoPath, videoBuffer);
-    const media = await createSoundSticker({
+    const media = await createSoundStickerInWorker({
       filePath: videoPath,
       useVideoAudio: true,
       maxDurationSec: 10,
       ...SOUND_STICKER_BRANDING,
       emojis: ["🔊"]
     });
-    await sendSoundSticker(sock, jid, {
-      webpBuffer: media.webpBuffer,
-      audioBuffer: media.audioBuffer,
-      audioSeconds: media.audioSeconds,
-      audioMimetype: media.audioMimetype,
-      isAnimated: true,
-      emojis: media.emojis,
-      logger: sock.logger
-    });
+    await sendCreatedSoundSticker(sock, jid, media);
   });
 }
 
@@ -92,23 +143,21 @@ async function createFromStickerAndAudio(sock, jid, stickerBuffer, audioBuffer) 
       writeFile(stickerPath, stickerBuffer),
       writeFile(audioPath, audioBuffer)
     ]);
-    const media = await createSoundSticker({
+    const media = await createSoundStickerInWorker({
       filePath: stickerPath,
       audioPath,
       maxDurationSec: 10,
       ...SOUND_STICKER_BRANDING,
       emojis: ["🔊"]
     });
-    await sendSoundSticker(sock, jid, {
-      webpBuffer: media.webpBuffer,
-      audioBuffer: media.audioBuffer,
-      audioSeconds: media.audioSeconds,
-      audioMimetype: media.audioMimetype,
-      isAnimated: true,
-      emojis: media.emojis,
-      logger: sock.logger
-    });
+    await sendCreatedSoundSticker(sock, jid, media);
   });
+}
+
+function errorText(error) {
+  return String(error?.message || error || "Unknown processing error")
+    .replace(/[\r\n\t]+/g, " ")
+    .slice(0, 200);
 }
 
 /**
@@ -131,8 +180,7 @@ export async function handlePendingSoundStickerAudio({ sock, jid, msg, senderJid
     await createFromStickerAndAudio(sock, jid, pending.stickerBuffer, audioBuffer);
     await reply({ text: "🔊 Your sound sticker is ready." });
   } catch (error) {
-    const detail = String(error?.message || error).replace(/[\r\n\t]+/g, " ").slice(0, 180);
-    await reply({ text: "⚠️ I couldn't create the sound sticker: " + detail });
+    await reply({ text: "⚠️ I couldn't create the sound sticker: " + errorText(error) });
   }
   return true;
 }
@@ -153,10 +201,14 @@ const soundStickerCommand = {
 
     const body = unwrapMessage(reference.message.message);
     if (body.videoMessage) {
-      await ctx.reply("⏳ Creating your sound sticker from the video…");
-      const videoBuffer = await downloadMessageBuffer(ctx.sock, reference.message);
-      await createFromVideo(ctx.sock, ctx.jid, videoBuffer);
-      await ctx.reply("🔊 Your sound sticker is ready.");
+      await ctx.reply("⏳ Creating your square sound sticker. This can take a little while…");
+      try {
+        const videoBuffer = await downloadMessageBuffer(ctx.sock, reference.message);
+        await createFromVideo(ctx.sock, ctx.jid, videoBuffer);
+        await ctx.reply("🔊 Your sound sticker is ready.");
+      } catch (error) {
+        await ctx.reply("⚠️ Sound sticker creation failed: " + errorText(error));
+      }
       return;
     }
 
