@@ -37,3 +37,44 @@ test("sound sticker sender preserves the exact audio hash and EXIF metadata", as
   assert.ok(command.includes("soundSha256: media.soundSha256"));
   assert.ok(command.includes("exifMeta: media.exifMeta"));
 });
+
+test("sound sticker codec round-trips the native field-134 audio envelope", async () => {
+  const { proto } = await import("@whiskeysockets/baileys");
+  const {
+    extractSoundStickerInfo,
+    installSoundStickerCodec,
+    registerPendingSoundSticker
+  } = await import("wa-sound-sticker");
+  installSoundStickerCodec(proto);
+
+  const audioMessage = proto.Message.AudioMessage.create({
+    url: "https://cdn.example/audio.ogg",
+    mimetype: "audio/ogg; codecs=opus",
+    seconds: 2,
+    mediaKey: Buffer.alloc(32, 3),
+    fileSha256: Buffer.alloc(32, 4),
+    fileEncSha256: Buffer.alloc(32, 5),
+    fileLength: 123
+  });
+  const stickerMessage = proto.Message.StickerMessage.create({
+    url: "https://cdn.example/sticker.webp",
+    mimetype: "image/webp",
+    mediaKey: Buffer.alloc(32, 6),
+    fileSha256: Buffer.alloc(32, 7),
+    fileEncSha256: Buffer.alloc(32, 8),
+    width: 512,
+    height: 512,
+    isAnimated: true
+  });
+  registerPendingSoundSticker(stickerMessage, {
+    audioBytes: proto.Message.AudioMessage.encode(audioMessage).finish(),
+    emojis: "🔊"
+  });
+
+  const encoded = proto.Message.encode(proto.Message.create({ stickerMessage })).finish();
+  const decoded = proto.Message.decode(encoded);
+  const info = extractSoundStickerInfo(decoded);
+  assert.equal(info?.hasAudio, true);
+  assert.equal(info?.audioMessage?.mimetype, "audio/ogg; codecs=opus");
+  assert.equal(info?.stickerMessage?.width, 512);
+});
