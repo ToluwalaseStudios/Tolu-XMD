@@ -65,7 +65,7 @@ test("mode command lets the owner switch between private and public", async () =
   ctx.args = "private";
   await command.run(ctx);
   assert.equal(await settings.getBotMode(), "private");
-  assert.match(replies.at(-1), /Only the bot owner/);
+  assert.match(replies.at(-1), /BOT MODE UPDATED/);
 
   ctx.args = "public";
   await command.run(ctx);
