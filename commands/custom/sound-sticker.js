@@ -1,12 +1,16 @@
+import { createHash } from "node:crypto";
 import { mkdtemp, rm, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { Worker } from "node:worker_threads";
-import { downloadMediaMessage } from "@whiskeysockets/baileys";
+import {
+  downloadMediaMessage,
+  generateWAMessageFromContent,
+  prepareWAMessageMedia
+} from "@whiskeysockets/baileys";
 import {
   downloadSoundSticker,
-  extractSoundStickerInfo,
-  sendSoundSticker
+  extractSoundStickerInfo
 } from "wa-sound-sticker";
 import { resolveQuotedMessage } from "./vv.js";
 import { unwrapMessage } from "../../lib/message-utils.js";
@@ -109,19 +113,63 @@ async function sendCreatedSoundSticker(sock, jid, media) {
       !Buffer.isBuffer(media.audioBuffer) || !media.audioBuffer.length) {
     throw new Error("The converter did not produce both the sticker and its audio.");
   }
-  await sendSoundSticker(sock, jid, {
-    webpBuffer: media.webpBuffer,
-    audioBuffer: media.audioBuffer,
-    audioSeconds: media.audioSeconds,
-    audioMimetype: media.audioMimetype,
-    isAnimated: media.isAnimated,
-    width: media.width,
-    height: media.height,
-    soundSha256: media.soundSha256,
-    exifMeta: media.exifMeta,
-    emojis: media.emojis,
-    logger: sock.logger
-  });
+  if (media.audioMimetype !== "audio/ogg; codecs=opus" ||
+      media.audioBuffer.subarray(0, 4).toString("ascii") !== "OggS" ||
+      !media.audioBuffer.includes(Buffer.from("OpusHead"))) {
+    throw new Error("The audio track is not WhatsApp-compatible Ogg/Opus.");
+  }
+  const actualHash = createHash("sha256").update(media.audioBuffer).digest("base64");
+  if (!media.soundSha256 || actualHash !== media.soundSha256 ||
+      media.exifMeta?.["sound-sha256"] !== actualHash) {
+    throw new Error("The sticker audio does not match its embedded sound metadata.");
+  }
+
+  const userJid = sock.authState?.creds?.me?.id || sock.user?.id;
+  if (!userJid) throw new Error("The connected WhatsApp session has no authenticated user ID.");
+
+  const uploadOptions = {
+    upload: sock.waUploadToServer,
+    logger: sock.logger,
+    jid
+  };
+  const [stickerPrepared, audioPrepared] = await Promise.all([
+    prepareWAMessageMedia({ sticker: media.webpBuffer }, uploadOptions),
+    prepareWAMessageMedia({
+      audio: media.audioBuffer,
+      mimetype: "audio/ogg; codecs=opus",
+      ptt: false,
+      seconds: media.audioSeconds
+    }, uploadOptions)
+  ]);
+  if (!stickerPrepared?.stickerMessage || !audioPrepared?.audioMessage) {
+    throw new Error("WhatsApp media upload did not return both sticker and audio message data.");
+  }
+
+  // Send the actual native field-134 wrapper. Do not depend on a temporary
+  // WeakMap attachment surviving Baileys' internal message transformations.
+  const content = {
+    audioStickerMessage: {
+      message: {
+        stickerMessage: {
+          ...stickerPrepared.stickerMessage,
+          width: media.width || 512,
+          height: media.height || 512,
+          isAnimated: true,
+          premium: 0,
+          emojis: Array.isArray(media.emojis) ? media.emojis.join("") : "🔊",
+          audioMessage: audioPrepared.audioMessage
+        }
+      }
+    }
+  };
+  const waMessage = generateWAMessageFromContent(jid, content, { userJid });
+  const nativeSticker = waMessage?.message?.audioStickerMessage?.message?.stickerMessage;
+  if (!waMessage?.key?.id || !nativeSticker?.audioMessage?.url ||
+      nativeSticker.audioMessage.mimetype !== "audio/ogg; codecs=opus") {
+    throw new Error("The native WhatsApp sound-sticker protobuf was not built correctly.");
+  }
+
+  await sock.relayMessage(jid, waMessage.message, { messageId: waMessage.key.id });
 }
 
 async function createFromVideo(sock, jid, videoBuffer) {
