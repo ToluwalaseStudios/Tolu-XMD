@@ -31,8 +31,9 @@ jobs:
         run: npm test
       - name: Create deployment ZIP
         run: |
-          zip -r Toluwalase-XMD-sound-stickers.zip . \
-            -x ".git/*" "node_modules/*" "auth_info_baileys/*" "data/*" ".env" "*.log" "*Toluwalase-XMD-sound-stickers.zip"
+          zip -r /tmp/Toluwalase-XMD-sound-stickers.zip . \
+            -x ".git/*" "node_modules/*" "auth_info_baileys/*" "data/*" ".env" "*.log"
+          mv /tmp/Toluwalase-XMD-sound-stickers.zip .
       - name: Upload deployment ZIP
         uses: actions/upload-artifact@v4
         with:
