@@ -2,7 +2,6 @@ import test from "node:test";
 import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 import { fileURLToPath } from "node:url";
-import path from "node:path";
 import gamesCommand from "../commands/games.js";
 
 const htmlPath = fileURLToPath(new URL("../games/toluwalase-arcade.html", import.meta.url));
