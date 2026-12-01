@@ -114,7 +114,11 @@ async function sendCreatedSoundSticker(sock, jid, media) {
     audioBuffer: media.audioBuffer,
     audioSeconds: media.audioSeconds,
     audioMimetype: media.audioMimetype,
-    isAnimated: true,
+    isAnimated: media.isAnimated,
+    width: media.width,
+    height: media.height,
+    soundSha256: media.soundSha256,
+    exifMeta: media.exifMeta,
     emojis: media.emojis,
     logger: sock.logger
   });
