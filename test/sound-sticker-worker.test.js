@@ -57,8 +57,9 @@ test("video worker creates a playable-format two-pass Opus track linked to its a
     assert.equal(result.height, 512);
     assert.equal(result.isAnimated, true);
     const workerSource = await (await import("node:fs/promises")).readFile(new URL("../workers/sound-sticker-worker.js", import.meta.url), "utf8");
-    assert.match(workerSource, /createSoundSticker/);
-    assert.match(workerSource, /forceAnimatedDurationMs: options.useVideoAudio \? 0 : audioSeconds \* 1000/);
+    assert.match(workerSource, /transcodeToStickerWebp/);
+    assert.match(workerSource, /hasAudio:\s*true/);
+    assert.match(workerSource, /fit: options.fit === "cover" \? "cover" : "contain"/);
     assert.match(workerSource, /encodeWhatsAppOpus/);
     assert.ok(audio.length < 950_000);
   } finally {
