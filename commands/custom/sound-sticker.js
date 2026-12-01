@@ -16,6 +16,12 @@ const PENDING_TTL_MS = 3 * 60 * 1000;
 const MAX_PENDING_SESSIONS = 32;
 const MAX_MEDIA_BYTES = 25 * 1024 * 1024;
 
+export const SOUND_STICKER_BRANDING = Object.freeze({
+  packName: "𝕿𝖔𝖑𝖚𝖜𝖆𝖑𝖆𝖘𝖊",
+  publisher: "Toluwalase Studios",
+  fit: "cover"
+});
+
 function sessionKey(jid, senderJid) {
   return String(jid || "") + "|" + String(senderJid || "");
 }
@@ -63,10 +69,8 @@ async function createFromVideo(sock, jid, videoBuffer) {
       filePath: videoPath,
       useVideoAudio: true,
       maxDurationSec: 10,
-      packName: "Toluwalase XMD",
-      publisher: "Toluwalase Studios",
-      emojis: ["🔊"],
-      fit: "contain"
+      ...SOUND_STICKER_BRANDING,
+      emojis: ["🔊"]
     });
     await sendSoundSticker(sock, jid, {
       webpBuffer: media.webpBuffer,
@@ -92,10 +96,8 @@ async function createFromStickerAndAudio(sock, jid, stickerBuffer, audioBuffer) 
       filePath: stickerPath,
       audioPath,
       maxDurationSec: 10,
-      packName: "Toluwalase XMD",
-      publisher: "Toluwalase Studios",
-      emojis: ["🔊"],
-      fit: "contain"
+      ...SOUND_STICKER_BRANDING,
+      emojis: ["🔊"]
     });
     await sendSoundSticker(sock, jid, {
       webpBuffer: media.webpBuffer,
