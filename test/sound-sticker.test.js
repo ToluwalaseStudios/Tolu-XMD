@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, rm, symlink } from "node:fs/promises";
+import { mkdtemp, rm, symlink, writeFile } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
@@ -57,6 +57,16 @@ test("video sound sticker uses two-pass Opus and embeds the exact final audio ha
       fit: "cover", emojis: ["🔊"]
     }, { ffmpegBin: ffmpegPath, ffprobeBin: ffprobePath });
     assert.ok(media.audioBuffer.length > 0);
+    const finalAudioPath = path.join(directory, "final-audio.ogg");
+    await writeFile(finalAudioPath, media.audioBuffer);
+    const audioProbe = JSON.parse(execFileSync(ffprobePath, [
+      "-v", "error", "-select_streams", "a:0",
+      "-show_entries", "stream=codec_name,sample_rate,channels",
+      "-of", "json", finalAudioPath
+    ], { encoding: "utf8" }));
+    assert.equal(audioProbe.streams[0].codec_name, "opus");
+    assert.equal(audioProbe.streams[0].sample_rate, "48000");
+    assert.equal(audioProbe.streams[0].channels, 1);
     assert.equal(media.audioMimetype, "audio/ogg; codecs=opus");
     assert.equal(media.width, 512);
     assert.equal(media.height, 512);
@@ -79,7 +89,7 @@ test("official sender relays a real field-134 sound sticker with separate sticke
     const audioPath = path.join(directory, "source.wav");
     await sharp({ create: { width: 320, height: 240, channels: 4, background: { r: 20, g: 130, b: 70, alpha: 1 } } }).png().toFile(imagePath);
     execFileSync(ffmpegPath, ["-y", "-hide_banner", "-loglevel", "error", "-f", "lavfi", "-i", "sine=frequency=500:duration=1.5", "-ar", "48000", "-ac", "1", audioPath], { timeout: 30000, stdio: "ignore" });
-    const media = await createSoundSticker({
+    const media = await createSoundStickerMedia({
       filePath: imagePath,
       audioPath,
       maxDurationSec: 5,
@@ -87,7 +97,7 @@ test("official sender relays a real field-134 sound sticker with separate sticke
       publisher: SOUND_STICKER_BRANDING.publisher,
       fit: SOUND_STICKER_BRANDING.fit,
       emojis: ["🔊"]
-    });
+    }, { ffmpegBin: ffmpegPath, ffprobeBin: ffprobePath });
     const uploadedTypes = [];
     const relayed = [];
     const sock = {
