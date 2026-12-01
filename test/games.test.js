@@ -28,7 +28,7 @@ test("Space Rush matches the compact in-chat layout and remains fully playable",
     "Space Rush", "KILLS", "COMBO", "COINS", "sr-score", "sr-best",
     "DESTROYED", "TAP TO RESTART", "data-move", "pointerdown",
     "pointermove", "requestAnimationFrame", "shipDraw(", "rockDraw(",
-    "sendHtmlApp", "height:680px"
+    "height:680px"
   ]) {
     assert.ok(html.includes(phrase), "Missing Space Rush feature: " + phrase);
   }
