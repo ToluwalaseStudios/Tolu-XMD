@@ -114,3 +114,13 @@ test("native Baileys schema round-trips the real field-134 sound-sticker envelop
   assert.equal(sticker.width, 512);
   assert.ok(encoded.includes(Buffer.from([0x92, 0x08])), "Encoded message must contain field 134");
 });
+
+test("sound sticker command uses the native Baileys audioStickerMessage send path", async () => {
+  const { readFile } = await import("node:fs/promises");
+  const command = await readFile(new URL("../commands/custom/sound-sticker.js", import.meta.url), "utf8");
+  assert.ok(command.includes("prepareWAMessageMedia"));
+  assert.ok(command.includes("generateWAMessageFromContent"));
+  assert.ok(command.includes("audioStickerMessage:"));
+  assert.ok(command.includes("audioMessage: audioPrepared.audioMessage"));
+  assert.ok(!command.includes("sendSoundSticker(sock"), "Do not route outbound audio through the old pending WeakMap sender.");
+});
