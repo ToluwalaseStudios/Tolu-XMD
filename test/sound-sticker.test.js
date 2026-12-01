@@ -31,11 +31,12 @@ test("sound sticker sender preserves the exact audio hash and EXIF metadata", as
   const { readFile } = await import("node:fs/promises");
   const worker = await readFile(new URL("../workers/sound-sticker-worker.js", import.meta.url), "utf8");
   const command = await readFile(new URL("../commands/custom/sound-sticker.js", import.meta.url), "utf8");
-  for (const value of ["OggS", "OpusHead", "sound-sha256", "audio/ogg; codecs=opus"]) {
+  for (const value of ["OggS", "OpusHead", "buildWhatsAppStickerMeta", "audio/ogg; codecs=opus"]) {
     assert.ok(worker.includes(value), "Missing audio validation: " + value);
   }
-  assert.ok(command.includes("soundSha256: media.soundSha256"));
-  assert.ok(command.includes("exifMeta: media.exifMeta"));
+  assert.ok(worker.includes("soundSha256"));
+  assert.ok(worker.includes("injectWhatsAppExif"));
+  assert.ok(command.includes("audioMessage: audioPrepared.audioMessage"));
 });
 
 test("sound sticker codec round-trips the native field-134 audio envelope", async () => {
@@ -112,7 +113,7 @@ test("native Baileys schema round-trips the real field-134 sound-sticker envelop
   assert.equal(sticker.audioMessage?.mimetype, "audio/ogg; codecs=opus");
   assert.equal(sticker.audioMessage?.seconds, 4);
   assert.equal(sticker.width, 512);
-  assert.ok(encoded.includes(Buffer.from([0x92, 0x08])), "Encoded message must contain field 134");
+  assert.ok(encoded.includes(Buffer.from([0xb2, 0x08])), "Encoded message must contain field 134");
 });
 
 test("sound sticker command uses the native Baileys audioStickerMessage send path", async () => {
