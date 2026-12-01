@@ -16,7 +16,7 @@ const PENDING_TTL_MS = 3 * 60 * 1000;
 const MAX_PENDING_SESSIONS = 32;
 const MAX_MEDIA_BYTES = 25 * 1024 * 1024;
 const STICKER_WORKER_TIMEOUT_MS = 150_000;
-const stickerWorkerUrl = new URL("./sound-sticker-worker.js", import.meta.url);
+const stickerWorkerUrl = new URL("../../workers/sound-sticker-worker.js", import.meta.url);
 
 export const SOUND_STICKER_BRANDING = Object.freeze({
   packName: "𝕿𝖔𝖑𝖚𝖜𝖆𝖑𝖆𝖘𝖊",
