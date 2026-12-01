@@ -8,9 +8,8 @@ import ffmpegStatic from "ffmpeg-static";
 import ffprobeStatic from "ffprobe-static";
 import {
   buildWhatsAppStickerMeta,
-  createSoundSticker,
-  injectWhatsAppExif,
-  parseWebpInfo
+  parseWebpInfo,
+  transcodeToStickerWebp
 } from "wa-sound-sticker";
 
 const FFMPEG_BIN = typeof ffmpegStatic === "string" ? ffmpegStatic : ffmpegStatic?.path || "ffmpeg";
@@ -74,19 +73,16 @@ try {
     soundSha256
   });
 
-  const visual = await createSoundSticker({
-    ...options,
-    useVideoAudio: false,
-    audioPath: null,
-    audioUrl: null,
+  const visual = await transcodeToStickerWebp(options.filePath, {
+    hasAudio: true,
+    targetDurationSec: audioSeconds,
+    startSec: options.useVideoAudio ? Number(options.startSec) || 0 : 0,
+    fit: options.fit === "cover" ? "cover" : "contain",
+    meta: exifMeta,
     ffmpegBin: FFMPEG_BIN,
     ffprobeBin: FFPROBE_BIN
   });
-  const rawWebp = visual.webpBuffer;
-
-  const webpBuffer = injectWhatsAppExif(rawWebp, exifMeta, {
-    forceAnimatedDurationMs: options.useVideoAudio ? 0 : audioSeconds * 1000
-  });
+  const webpBuffer = visual.webpBuffer;
   const webpInfo = parseWebpInfo(webpBuffer);
   if (!webpInfo.isAnimated || webpInfo.width !== 512 || webpInfo.height !== 512) {
     throw new Error("Final sticker verification failed: " + webpInfo.width + "x" + webpInfo.height + ", animated=" + webpInfo.isAnimated + ".");
