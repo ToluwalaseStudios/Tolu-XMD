@@ -12,12 +12,14 @@ test("arcade command is registered as a Games command", () => {
   assert.equal(gamesCommand.category, "Games");
 });
 
-test("arcade is sent as a playable standalone HTML game, not a static WhatsApp card", async () => {
+test("arcade is delivered through WhatsApp's interactive inline HTML app", async () => {
   const source = await readFile(fileURLToPath(new URL("../commands/games.js", import.meta.url)), "utf8");
-  assert.match(source, /document:\s*Buffer\.from\(html/);
-  assert.match(source, /mimetype:\s*["']text\/html["']/);
-  assert.match(source, /fileName:\s*["']Toluwalase-XMD-Arcade\.html["']/);
-  assert.doesNotMatch(source, /sendHtmlApp\(/);
+  assert.match(source, /import \{ sendHtmlApp \} from ["']\.\.\/lib\/whatsapp-html-app\.js["']/);
+  assert.match(source, /sendHtmlApp\(ctx\.sock, ctx\.jid, markup/);
+  assert.match(source, /height:\s*680/);
+  assert.match(source, /bypassDownload:\s*true/);
+  assert.doesNotMatch(source, /mimetype:\s*["']text\/html["']/);
+  assert.doesNotMatch(source, /document:\s*Buffer\.from/);
 });
 
 test("arcade contains responsive playable touch games with offline assets", async () => {
@@ -26,7 +28,7 @@ test("arcade contains responsive playable touch games with offline assets", asyn
     "VELOCITY RUN", "SPACE RUSH", "carSprite(", "asteroid(", "drawShip(",
     "STEER LEFT", "BRAKE", "THRUST", "pointerdown", "pointermove",
     "Asteroid impact", "Traffic collision", "data-difficulty", "difficultySettings",
-    "spaceMaxRocks", "pulseTimer", "STEER LEFT", "EASY", "NORMAL", "HARD",
+    "spaceMaxRocks", "pulseTimer", "EASY", "NORMAL", "HARD",
     "height:100dvh", "trafficMaxCount", "fireTimer", "ship.bullets", "DESTROY ASTEROIDS"
   ]) {
     assert.ok(html.includes(phrase), "Missing game feature: " + phrase);
