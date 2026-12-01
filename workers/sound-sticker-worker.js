@@ -74,19 +74,15 @@ try {
     soundSha256
   });
 
-  let rawWebp;
-  const directory = mkdtempSync(path.join(tmpdir(), "tolu-sound-webp-"));
-  try {
-    const visual = await createSoundSticker({
-      ...options,
-      useVideoAudio: false,
-      audioPath: null,
-      audioUrl: null,
-      ffmpegBin: FFMPEG_BIN,
-      ffprobeBin: FFPROBE_BIN
-    });
-    rawWebp = visual.webpBuffer;
-  } finally { rmSync(directory, { recursive: true, force: true }); }
+  const visual = await createSoundSticker({
+    ...options,
+    useVideoAudio: false,
+    audioPath: null,
+    audioUrl: null,
+    ffmpegBin: FFMPEG_BIN,
+    ffprobeBin: FFPROBE_BIN
+  });
+  const rawWebp = visual.webpBuffer;
 
   const webpBuffer = injectWhatsAppExif(rawWebp, exifMeta, {
     forceAnimatedDurationMs: options.useVideoAudio ? 0 : audioSeconds * 1000
