@@ -1,14 +1,13 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { execFileSync } from "node:child_process";
-import { mkdtemp, rm, writeFile } from "node:fs/promises";
+import { mkdtemp, rm, symlink } from "node:fs/promises";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import sharp from "sharp";
 import ffmpegPath from "ffmpeg-static";
 import ffprobeStatic from "ffprobe-static";
 const ffprobePath = typeof ffprobeStatic === "string" ? ffprobeStatic : ffprobeStatic.path;
-process.env.PATH = [path.dirname(ffmpegPath), path.dirname(ffprobePath), process.env.PATH || ""].join(path.delimiter);
 import { proto } from "@whiskeysockets/baileys";
 import commands, { handlePendingSoundStickerAudio, SOUND_STICKER_BRANDING } from "../commands/custom/sound-sticker.js";
 import { createSoundSticker, sendSoundSticker, scanWireFields, extractSoundStickerInfo } from "wa-sound-sticker";
@@ -41,6 +40,11 @@ test("all created sound stickers retain Toluwalase pack branding and square crop
 test("official sender relays a real field-134 sound sticker with separate sticker and audio uploads", async () => {
   const directory = await mkdtemp(path.join(tmpdir(), "tolu-native-sound-send-"));
   try {
+    const binDir = path.join(directory, "bin");
+    await import("node:fs/promises").then(fs => fs.mkdir(binDir));
+    await symlink(ffmpegPath, path.join(binDir, "ffmpeg"));
+    await symlink(ffprobePath, path.join(binDir, "ffprobe"));
+    process.env.PATH = [binDir, process.env.PATH || ""].join(path.delimiter);
     const imagePath = path.join(directory, "source.png");
     const audioPath = path.join(directory, "source.wav");
     await sharp({ create: { width: 320, height: 240, channels: 4, background: { r: 20, g: 130, b: 70, alpha: 1 } } }).png().toFile(imagePath);
