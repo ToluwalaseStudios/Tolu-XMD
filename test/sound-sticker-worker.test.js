@@ -59,7 +59,7 @@ test("sound sticker keeps video frames and extracted audio on the same source ti
     assert.ok(audio.length < 950_000);
 
     const workerSource = await readFile(new URL("../workers/sound-sticker-worker.js", import.meta.url), "utf8");
-    assert.match(workerSource, /createSoundSticker\(options\)/);
+    assert.match(workerSource, /createSoundStickerMedia(workerData?.options/);
     assert.doesNotMatch(workerSource, /encodeWhatsAppOpus|targetDurationSec:\s*audioSeconds/);
   } finally {
     await rm(directory, { recursive: true, force: true });
