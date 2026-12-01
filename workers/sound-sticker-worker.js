@@ -8,8 +8,9 @@ try {
     throw new Error("The converter did not produce both the sticker and audio tracks.");
   }
   const actualHash = createHash("sha256").update(media.audioBuffer).digest("base64");
-  if (!media.soundSha256 || actualHash !== media.soundSha256) {
-    throw new Error("Sound sticker audio hash does not match the audio embedded in its WebP metadata.");
+  if (!media.soundSha256 || actualHash !== media.soundSha256 ||
+      media.exifMeta?.["sound-sha256"] !== media.soundSha256) {
+    throw new Error("Sound sticker audio hash does not match the hash embedded in its WebP EXIF metadata.");
   }
   if (media.audioMimetype !== "audio/ogg; codecs=opus" ||
       media.audioBuffer.subarray(0, 4).toString("ascii") !== "OggS" ||
