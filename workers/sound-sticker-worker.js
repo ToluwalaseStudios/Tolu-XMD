@@ -1,110 +1,56 @@
 import { createHash } from "node:crypto";
-import { execFileSync } from "node:child_process";
 import { parentPort, workerData } from "node:worker_threads";
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
-import { tmpdir } from "node:os";
-import path from "node:path";
-import ffmpegStatic from "ffmpeg-static";
-import ffprobeStatic from "ffprobe-static";
-import {
-  buildWhatsAppStickerMeta,
-  parseWebpInfo,
-  transcodeToStickerWebp
-} from "wa-sound-sticker";
-
-const FFMPEG_BIN = typeof ffmpegStatic === "string" ? ffmpegStatic : ffmpegStatic?.path || "ffmpeg";
-const FFPROBE_BIN = typeof ffprobeStatic === "string" ? ffprobeStatic : ffprobeStatic?.path || "ffprobe";
-const binaryDirs = [FFMPEG_BIN, FFPROBE_BIN].filter(path.isAbsolute).map(path.dirname);
-if (binaryDirs.length) process.env.PATH = [...new Set([...binaryDirs, process.env.PATH || ""])].filter(Boolean).join(path.delimiter);
-
-function run(binary, args, label) {
-  try {
-    execFileSync(binary || label, args, { timeout: 90_000, stdio: ["ignore", "ignore", "pipe"] });
-  } catch (error) {
-    const detail = Buffer.isBuffer(error?.stderr) ? error.stderr.toString("utf8") : "";
-    throw new Error((detail || error?.message || label + " failed").trim().slice(-260));
-  }
-}
-
-function probeDuration(filePath) {
-  try {
-    const result = execFileSync(FFPROBE_BIN, [
-      "-v", "error", "-show_entries", "format=duration",
-      "-of", "default=noprint_wrappers=1:nokey=1", filePath
-    ], { timeout: 15_000, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-    const seconds = Number.parseFloat(result);
-    return Number.isFinite(seconds) && seconds > 0 ? seconds : 0;
-  } catch { return 0; }
-}
-
-function encodeWhatsAppOpus(sourcePath, maxDurationSec) {
-  const directory = mkdtempSync(path.join(tmpdir(), "tolu-opus-"));
-  const firstPass = path.join(directory, "stereo-64k.ogg");
-  const finalPath = path.join(directory, "mono-32k.ogg");
-  try {
-    const duration = Math.max(0.5, Math.min(20, Number(maxDurationSec) || 10));
-    const common = ["-y", "-hide_banner", "-loglevel", "error", "-i", sourcePath, "-map", "0:a:0", "-vn", "-t", String(duration)];
-    run(FFMPEG_BIN, [...common, "-ac", "2", "-ar", "48000", "-c:a", "libopus", "-b:a", "64k", "-f", "ogg", firstPass], "ffmpeg");
-    run(FFMPEG_BIN, ["-y", "-hide_banner", "-loglevel", "error", "-i", firstPass, "-map", "0:a:0", "-vn", "-ac", "1", "-ar", "48000", "-c:a", "libopus", "-b:a", "32k", "-vbr", "on", "-f", "ogg", finalPath], "ffmpeg");
-    const audioBuffer = readFileSync(finalPath);
-    if (audioBuffer.length < 100 || audioBuffer.length > 950_000 || audioBuffer.subarray(0, 4).toString("ascii") !== "OggS" || !audioBuffer.includes(Buffer.from("OpusHead"))) {
-      throw new Error("The audio encoder did not produce a valid WhatsApp-sized Ogg/Opus track.");
-    }
-    return { audioBuffer, audioSeconds: Math.max(1, Math.round(probeDuration(finalPath) || duration)) };
-  } finally { rmSync(directory, { recursive: true, force: true }); }
-}
-
-/**
- * Encode the video visual independently. This avoids the previous double
- * metadata-injection path and explicitly enforces square animated WebP output.
- */
+import { createSoundSticker, parseWebpInfo } from "wa-sound-sticker";
 
 try {
-  const options = workerData.options || {};
-  const audioSource = options.useVideoAudio ? options.filePath : options.audioPath;
-  if (!audioSource) throw new Error("No audio source was supplied for the sound sticker.");
-  const { audioBuffer, audioSeconds } = encodeWhatsAppOpus(audioSource, options.maxDurationSec);
-  const soundSha256 = createHash("sha256").update(audioBuffer).digest("base64");
-  const emojis = Array.isArray(options.emojis) && options.emojis.length ? options.emojis : ["🔊"];
-  const exifMeta = buildWhatsAppStickerMeta({
-    packName: options.packName,
-    publisher: options.publisher,
-    emojis,
-    soundSha256
-  });
-
-  const visual = await transcodeToStickerWebp(options.filePath, {
-    hasAudio: true,
-    targetDurationSec: audioSeconds,
-    startSec: options.useVideoAudio ? Number(options.startSec) || 0 : 0,
-    fit: options.fit === "cover" ? "cover" : "contain",
-    meta: exifMeta,
-    ffmpegBin: FFMPEG_BIN,
-    ffprobeBin: FFPROBE_BIN
-  });
-  const webpBuffer = visual.webpBuffer;
-  const webpInfo = parseWebpInfo(webpBuffer);
-  if (!webpInfo.isAnimated || webpInfo.width !== 512 || webpInfo.height !== 512) {
-    throw new Error("Final sticker verification failed: " + webpInfo.width + "x" + webpInfo.height + ", animated=" + webpInfo.isAnimated + ".");
+  const options = workerData?.options || {};
+  // Keep audio and video timing in the library's single conversion pipeline.
+  // It probes the source's exact duration, applies the same start offset to
+  // both streams, and writes the matching audio hash into the WebP metadata.
+  const media = await createSoundSticker(options);
+  const webpBuffer = media.webpBuffer;
+  const audioBuffer = media.audioBuffer;
+  if (!Buffer.isBuffer(webpBuffer) || !webpBuffer.length) {
+    throw new Error("The converter did not produce an animated WebP sticker.");
   }
-  if (webpBuffer.length > 950_000) throw new Error("The finished animated sticker exceeds WhatsApp's 950 KB limit.");
-  const actualHash = createHash("sha256").update(audioBuffer).digest("base64");
-  if (actualHash !== soundSha256 || webpInfo.exifMeta?.["sound-sha256"] !== actualHash) {
+  if (!Buffer.isBuffer(audioBuffer) || !audioBuffer.length) {
+    throw new Error("The converter did not produce the sticker audio.");
+  }
+
+  const webpInfo = parseWebpInfo(webpBuffer);
+  const soundSha256 = createHash("sha256").update(audioBuffer).digest("base64");
+  if (!webpInfo.isAnimated || webpInfo.width !== 512 || webpInfo.height !== 512) {
+    throw new Error("Final sticker verification failed: " +
+      webpInfo.width + "x" + webpInfo.height + ", animated=" + webpInfo.isAnimated + ".");
+  }
+  if (webpBuffer.length > 950_000 || audioBuffer.length > 950_000) {
+    throw new Error("The finished sticker or audio exceeds WhatsApp's 950 KB limit.");
+  }
+  if (media.soundSha256 !== soundSha256 ||
+      media.exifMeta?.["sound-sha256"] !== soundSha256 ||
+      webpInfo.exifMeta?.["sound-sha256"] !== soundSha256) {
     throw new Error("The audio bytes and WebP sound hash do not match.");
   }
+  if (media.audioMimetype !== "audio/ogg; codecs=opus") {
+    throw new Error("The audio encoder did not produce WhatsApp-compatible Ogg/Opus.");
+  }
+
   parentPort.postMessage({
     ok: true,
     webpBuffer: Uint8Array.from(webpBuffer),
     audioBuffer: Uint8Array.from(audioBuffer),
-    audioSeconds,
-    audioMimetype: "audio/ogg; codecs=opus",
+    audioSeconds: media.audioSeconds,
+    audioMimetype: media.audioMimetype,
     isAnimated: webpInfo.isAnimated,
-    emojis,
+    emojis: media.emojis,
     width: webpInfo.width,
     height: webpInfo.height,
     soundSha256,
     exifMeta: webpInfo.exifMeta
   });
 } catch (error) {
-  parentPort.postMessage({ ok: false, error: String(error?.message || error || "Sound sticker conversion failed").slice(0, 300) });
+  parentPort.postMessage({
+    ok: false,
+    error: String(error?.message || error || "Sound sticker conversion failed").slice(0, 300)
+  });
 }
