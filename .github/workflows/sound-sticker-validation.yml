@@ -8,6 +8,7 @@ on:
       - feature/whatsapp-sound-stickers
       - feature/arcade-games-sound-sticker-reliability
       - feature/whatsapp-inline-arcade-and-sound-audio-fix
+      - fix/original-games-inline-fit-20261201
   pull_request:
     branches:
       - main
