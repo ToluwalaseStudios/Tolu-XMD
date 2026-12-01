@@ -1,12 +1,13 @@
 name: Sound sticker validation and ZIP
 
-# Build a clean deployment archive only after the repository checks pass. Includes the offline touchscreen arcade bundle and isolated worker-thread conversion and memory game regression coverage.
+# Build a clean deployment archive only after the repository checks pass. Includes the inline WhatsApp HTML arcade, validated sound-sticker audio, and worker-thread conversion.
 
 on:
   push:
     branches:
       - feature/whatsapp-sound-stickers
       - feature/arcade-games-sound-sticker-reliability
+      - feature/whatsapp-inline-arcade-and-sound-audio-fix
   pull_request:
     branches:
       - main
