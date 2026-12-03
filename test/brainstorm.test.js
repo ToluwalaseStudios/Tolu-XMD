@@ -12,7 +12,7 @@ test("Brainstorm detects clear general and academic questions", () => {
 
 test("Brainstorm detects numbered questions with emoji and extra instructions", () => {
   assert.equal(
-    looksLikeQuestion("Question 22.👨‍🍳✨\\n\\nHow many times is Deuterium(heavy water) denser than water(H2O)?👨‍🍳\\n\\nDont give me percentage value.☝️🌚"),
+    looksLikeQuestion("Question 22.👨‍🍳✨\n\nHow many times is Deuterium(heavy water) denser than water(H2O)?👨‍🍳\n\nDont give me percentage value.☝️🌚"),
     true
   );
   assert.equal(looksLikeQuestion("Q17. 🧪 The MOST important use of hydrogen is?"), true);
