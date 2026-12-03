@@ -235,17 +235,23 @@ export default [
 
     const participants = Array.isArray(metadata?.participants) ? metadata.participants : [];
     const groupSize = Number(metadata?.size) || participants.length;
-    const sender = normalizeJid(ctx.senderJid || "");
-    const senderIsAdmin = participants.some(participant =>
-      isAdmin(participant) && participantJids(participant).includes(sender)
-    );
+    // WhatsApp evaluates the permissions of the account that sends the message.
+    // In large groups, the bot itself must therefore be an admin. The member
+    // invoking the command does not become the sender; the bot sends the native
+    // @all message using its own group role.
+    if (groupSize > 32) {
+      const selfIds = [
+        normalizeJid(ctx.sock.user?.id),
+        normalizeJid(ctx.sock.user?.lid)
+      ].filter(Boolean);
+      const botIsAdmin = participants.some(participant =>
+        isAdmin(participant) && participantJids(participant).some(jid => selfIds.includes(jid))
+      );
 
-    // WhatsApp itself permits @all for every member only in groups of 32 or fewer.
-    // In larger groups, enforce the same rule for the person invoking the bot,
-    // rather than letting a bot-admin account relay a restricted mention for them.
-    if (groupSize > 32 && !senderIsAdmin) {
-      await ctx.reply("WhatsApp only allows group admins to use @all in groups with more than 32 members. No mention was sent.");
-      return;
+      if (!botIsAdmin) {
+        await ctx.reply("For groups with more than 32 members, WhatsApp requires Toluwalase XMD itself to be a group admin to send native @all. Make the bot an admin and try again. No mention was sent.");
+        return;
+      }
     }
 
     const args = String(ctx.args || "")
