@@ -219,7 +219,7 @@ export default [
       mentions
     });
   }),
-  makeGroupCommand("tagall", "Send WhatsApp's native @all mention without listing individual members.", async ctx => {
+  makeGroupCommand("tagall", "Send one compact @all message with individual member mention metadata.", async ctx => {
     if (!String(ctx.jid || "").endsWith("@g.us")) {
       await ctx.reply("Use " + ctx.config.prefix + "tagall inside a WhatsApp group.");
       return;
@@ -229,29 +229,26 @@ export default [
     try {
       metadata = await ctx.sock.groupMetadata(ctx.jid);
     } catch {
-      await ctx.reply("I couldn't verify this group's settings, so no @all mention was sent. Please try again.");
+      await ctx.reply("I couldn't load this group's members, so no mention was sent. Please try again.");
       return;
     }
 
     const participants = Array.isArray(metadata?.participants) ? metadata.participants : [];
-    const groupSize = Number(metadata?.size) || participants.length;
-    // WhatsApp evaluates the permissions of the account that sends the message.
-    // In large groups, the bot itself must therefore be an admin. The member
-    // invoking the command does not become the sender; the bot sends the native
-    // @all message using its own group role.
-    if (groupSize > 32) {
-      const selfIds = [
-        normalizeJid(ctx.sock.user?.id),
-        normalizeJid(ctx.sock.user?.lid)
-      ].filter(Boolean);
-      const botIsAdmin = participants.some(participant =>
-        isAdmin(participant) && participantJids(participant).some(jid => selfIds.includes(jid))
-      );
+    const selfIds = [
+      normalizeJid(ctx.sock.user?.id),
+      normalizeJid(ctx.sock.user?.lid)
+    ].filter(Boolean);
+    // Build a normal Baileys mentions[] list from the participant JIDs.
+    // The bot's own account is excluded because it is the sender.
+    const mentions = [...new Set(
+      participants
+        .map(participantJid)
+        .filter(jid => jid && !selfIds.includes(jid))
+    )];
 
-      if (!botIsAdmin) {
-        await ctx.reply("For groups with more than 32 members, WhatsApp requires Toluwalase XMD itself to be a group admin to send native @all. Make the bot an admin and try again. No mention was sent.");
-        return;
-      }
+    if (!mentions.length) {
+      await ctx.reply("I couldn't find any group members to mention. No message was sent.");
+      return;
     }
 
     const args = String(ctx.args || "")
@@ -280,31 +277,14 @@ export default [
       };
     }
 
-    // If the command replies to an existing message, quote that message.
-    // Otherwise, append the supplied text after the single native @all token.
+    // Keep the visible body to one compact @all token. The actual individual
+    // targets are carried separately in Baileys' standard mentions[] metadata.
     const text = args ? "@all " + args : "@all";
-    try {
-      await ctx.sock.sendMessage(
-        ctx.jid,
-        { text, mentionAll: true },
-        quoted ? { quoted } : {}
-      );
-    } catch (error) {
-      const statusCode = Number(
-        error?.output?.statusCode || error?.data?.statusCode || error?.statusCode || 0
-      );
-      const reason = String(error?.message || error?.data?.message || "");
-      if ([401, 403].includes(statusCode) ||
-          /not[- ]authorized|forbidden|permission|admin|not allowed/i.test(reason)) {
-        await ctx.reply(
-          "WhatsApp rejected the native @all mention. In groups with more than 32 members, " +
-          "WhatsApp restricts @all to admins, so the bot account must have that permission. " +
-          "I did not send a long list of individual member tags."
-        );
-        return;
-      }
-      throw error;
-    }
+    await ctx.sock.sendMessage(
+      ctx.jid,
+      { text, mentions },
+      quoted ? { quoted } : {}
+    );
   }, ["all", "tag all", "everyone", "mentionall"]),
   makeGroupCommand("link", "Get the group's invite link (group-admin only).", async ctx => {
     const group = await requireGroupAdmin(ctx, true);
