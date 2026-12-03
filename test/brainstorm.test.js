@@ -53,7 +53,7 @@ test("Brainstorm suppresses empty, uncertain and error-style responses", () => {
 
 
 test("Brainstorm answers the pressure-and-melting-point question correctly without an AI call", () => {
-  const question = "Question 1.⚽👨‍🍳\\nMention one substance that when there is increase in pressure there is increase in melting point.";
+  const question = "Question 1.⚽👨‍🍳\nMention one substance that when there is increase in pressure there is increase in melting point.";
   assert.equal(looksLikeQuestion(question), true);
   assert.equal(getKnownAnswer(question), "Iron.");
   assert.equal(getKnownAnswer("Mention one substance whose melting point increases with pressure."), "Iron.");
