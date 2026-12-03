@@ -21,6 +21,7 @@ test("Brainstorm detects WhatsApp exam formatting, emojis and question numbering
 test("Brainstorm recognises tasks even when phrased as requests", () => {
   assert.equal(looksLikeQuestion("Please explain osmosis in simple terms."), true);
   assert.equal(looksLikeQuestion("Can you explain photosynthesis?"), true);
+  assert.equal(looksLikeQuestion("Does photosynthesis require light"), true);
   assert.equal(looksLikeQuestion("Unscramble the word alrilog"), true);
   assert.equal(looksLikeQuestion("Unjumble these letters: tca"), true);
   assert.equal(looksLikeQuestion("Count the number of vowels in education"), true);
@@ -35,6 +36,7 @@ test("Brainstorm ignores normal conversation and personal prompts", () => {
   assert.equal(looksLikeQuestion("How are you?"), false);
   assert.equal(looksLikeQuestion("Are you coming?"), false);
   assert.equal(looksLikeQuestion("Can you come online now?"), false);
+  assert.equal(looksLikeQuestion("Does anyone know where the meeting is?"), true);
   assert.equal(looksLikeQuestion("What do you think?"), false);
   assert.equal(looksLikeQuestion("I will send it later."), false);
   assert.equal(looksLikeQuestion("This is really good."), false);
