@@ -7,7 +7,7 @@ import { loadCommands, resolveCommandInput } from "../handlers/command-loader.js
 
 const tagAll = groupCommands.find(command => command.name === "tagall");
 
-function createContext({ jid = "120363000000000000@g.us", args = "", message, cachedQuote, sendError, groupSize = 10, participants = [], senderJid = "2348012345678@s.whatsapp.net", metadataError } = {}) {
+function createContext({ jid = "120363000000000000@g.us", args = "", message, cachedQuote, sendError, groupSize = 10, participants = [], senderJid = "2348012345678@s.whatsapp.net", botJid = "2348000000000@s.whatsapp.net", metadataError } = {}) {
   const sent = [];
   const replies = [];
   const ctx = {
@@ -21,6 +21,7 @@ function createContext({ jid = "120363000000000000@g.us", args = "", message, ca
       return cachedQuote || null;
     },
     sock: {
+      user: { id: botJid },
       groupMetadata: async () => {
         if (metadataError) throw metadataError;
         return { size: groupSize, participants };
@@ -65,9 +66,23 @@ test("tagall allows a regular member in groups with 32 or fewer participants", a
   assert.deepEqual(replies, []);
 });
 
-test("tagall enforces WhatsApp's admin-only rule in groups larger than 32", async () => {
+test("tagall allows a regular member to invoke it when the bot is an admin in a large group", async () => {
   const { ctx, sent, replies } = createContext({
-    groupSize: 33,
+    groupSize: 1500,
+    participants: [
+      { id: "2348012345678@s.whatsapp.net", admin: null },
+      { id: "2348000000000@s.whatsapp.net", admin: "admin" }
+    ]
+  });
+  await tagAll.run(ctx);
+  assert.equal(sent.length, 1);
+  assert.deepEqual(sent[0][1], { text: "@all", mentionAll: true });
+  assert.deepEqual(replies, []);
+});
+
+test("tagall blocks a large-group @all when the bot itself is not an admin", async () => {
+  const { ctx, sent, replies } = createContext({
+    groupSize: 1500,
     participants: [
       { id: "2348012345678@s.whatsapp.net", admin: null },
       { id: "2348099999999@s.whatsapp.net", admin: "admin" }
@@ -76,13 +91,13 @@ test("tagall enforces WhatsApp's admin-only rule in groups larger than 32", asyn
   await tagAll.run(ctx);
   assert.equal(sent.length, 0);
   assert.equal(replies.length, 1);
-  assert.match(replies[0], /only allows group admins/i);
+  assert.match(replies[0], /Toluwalase XMD itself to be a group admin/i);
 });
 
-test("tagall allows an admin to invoke the native mention in larger groups", async () => {
+test("a regular member can still use native @all in a group of 32 even when the bot is not admin", async () => {
   const { ctx, sent, replies } = createContext({
-    groupSize: 33,
-    participants: [{ id: "2348012345678@s.whatsapp.net", admin: "admin" }]
+    groupSize: 32,
+    participants: [{ id: "2348012345678@s.whatsapp.net", admin: null }]
   });
   await tagAll.run(ctx);
   assert.equal(sent.length, 1);
