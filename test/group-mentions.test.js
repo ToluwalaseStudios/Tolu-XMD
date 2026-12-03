@@ -1,16 +1,19 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 
+import path from "node:path";
 import groupCommands from "../commands/group.js";
+import { loadCommands, resolveCommandInput } from "../handlers/command-loader.js";
 
 const tagAll = groupCommands.find(command => command.name === "tagall");
 
-function createContext({ jid = "120363000000000000@g.us", args = "", message, cachedQuote, sendError } = {}) {
+function createContext({ jid = "120363000000000000@g.us", args = "", message, cachedQuote, sendError, groupSize = 10, participants = [], senderJid = "2348012345678@s.whatsapp.net", metadataError } = {}) {
   const sent = [];
   const replies = [];
   const ctx = {
     jid,
     args,
+    senderJid,
     msg: { key: { remoteJid: jid, id: "command-message" }, message: message || { conversation: "!tagall" } },
     config: { prefix: "!" },
     getMessageByKey: key => {
@@ -18,6 +21,10 @@ function createContext({ jid = "120363000000000000@g.us", args = "", message, ca
       return cachedQuote || null;
     },
     sock: {
+      groupMetadata: async () => {
+        if (metadataError) throw metadataError;
+        return { size: groupSize, participants };
+      },
       sendMessage: async (...values) => {
         if (sendError) throw sendError;
         sent.push(values);
@@ -51,19 +58,43 @@ test("tagall sends one native @all mention and does not enumerate participants",
   assert.equal("mentions" in sent[0][1], false);
 });
 
-test("tagall works without sender-admin or bot-admin checks", async () => {
-  let metadataCalls = 0;
-  const { ctx, sent, replies } = createContext();
-  ctx.sock.groupMetadata = async () => {
-    metadataCalls += 1;
-    return { participants: [] };
-  };
-
+test("tagall allows a regular member in groups with 32 or fewer participants", async () => {
+  const { ctx, sent, replies } = createContext({ groupSize: 32 });
   await tagAll.run(ctx);
-
-  assert.equal(metadataCalls, 0);
   assert.equal(sent.length, 1);
   assert.deepEqual(replies, []);
+});
+
+test("tagall enforces WhatsApp's admin-only rule in groups larger than 32", async () => {
+  const { ctx, sent, replies } = createContext({
+    groupSize: 33,
+    participants: [
+      { id: "2348012345678@s.whatsapp.net", admin: null },
+      { id: "2348099999999@s.whatsapp.net", admin: "admin" }
+    ]
+  });
+  await tagAll.run(ctx);
+  assert.equal(sent.length, 0);
+  assert.equal(replies.length, 1);
+  assert.match(replies[0], /only allows group admins/i);
+});
+
+test("tagall allows an admin to invoke the native mention in larger groups", async () => {
+  const { ctx, sent, replies } = createContext({
+    groupSize: 33,
+    participants: [{ id: "2348012345678@s.whatsapp.net", admin: "admin" }]
+  });
+  await tagAll.run(ctx);
+  assert.equal(sent.length, 1);
+  assert.deepEqual(replies, []);
+});
+
+test("tagall fails closed when group metadata cannot be verified", async () => {
+  const { ctx, sent, replies } = createContext({ metadataError: new Error("offline") });
+  await tagAll.run(ctx);
+  assert.equal(sent.length, 0);
+  assert.equal(replies.length, 1);
+  assert.match(replies[0], /couldn't verify this group's settings/i);
 });
 
 test("tagall replying to a message uses one native @all and quotes the original", async () => {
@@ -173,4 +204,13 @@ test("tagall lets unexpected send errors reach the central command error handler
   const { ctx } = createContext({ sendError: error });
 
   await assert.rejects(() => tagAll.run(ctx), /temporary socket failure/);
+});
+
+test("command loader resolves !all and !tag all to the native tagall command", async () => {
+  const { lookup } = await loadCommands(path.resolve("commands"));
+  for (const input of ["all", "tag all", "tagall", "everyone", "mentionall"]) {
+    const parsed = resolveCommandInput(input, lookup);
+    assert.ok(parsed, "command should resolve: " + input);
+    assert.equal(parsed.definition.name, "tagall");
+  }
 });
