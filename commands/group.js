@@ -1,4 +1,4 @@
-import { getContextInfo, messageText, numberFromJid } from "../lib/message-utils.js";
+import { getContextInfo, messageText, normalizeJid, numberFromJid } from "../lib/message-utils.js";
 import { getGroupGreetingSettings, setGroupGreetingSetting } from "../lib/group-greetings.js";
 
 function normalizeJid(value) {
@@ -225,6 +225,29 @@ export default [
       return;
     }
 
+    let metadata;
+    try {
+      metadata = await ctx.sock.groupMetadata(ctx.jid);
+    } catch {
+      await ctx.reply("I couldn't verify this group's settings, so no @all mention was sent. Please try again.");
+      return;
+    }
+
+    const participants = Array.isArray(metadata?.participants) ? metadata.participants : [];
+    const groupSize = Number(metadata?.size) || participants.length;
+    const sender = normalizeJid(ctx.senderJid || "");
+    const senderIsAdmin = participants.some(participant =>
+      isAdmin(participant) && participantJids(participant).includes(sender)
+    );
+
+    // WhatsApp itself permits @all for every member only in groups of 32 or fewer.
+    // In larger groups, enforce the same rule for the person invoking the bot,
+    // rather than letting a bot-admin account relay a restricted mention for them.
+    if (groupSize > 32 && !senderIsAdmin) {
+      await ctx.reply("WhatsApp only allows group admins to use @all in groups with more than 32 members. No mention was sent.");
+      return;
+    }
+
     const args = String(ctx.args || "")
       .replace(/\u0000/g, "")
       .replace(/\r\n?/g, "\n")
@@ -232,7 +255,6 @@ export default [
       .slice(0, 1200);
     const contextInfo = getContextInfo(ctx.msg?.message) || {};
     const quotedMessage = contextInfo.quotedMessage || null;
-    const quotedText = messageText(quotedMessage);
     const quoteKey = contextInfo.stanzaId
       ? {
           remoteJid: ctx.jid,
