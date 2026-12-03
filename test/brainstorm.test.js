@@ -1,6 +1,6 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { cleanAnswer, looksLikeQuestion } from "../lib/brainstorm.js";
+import { cleanAnswer, getKnownAnswer, looksLikeQuestion } from "../lib/brainstorm.js";
 
 test("Brainstorm detects clear general and academic questions", () => {
   assert.equal(looksLikeQuestion("What is photosynthesis?"), true);
@@ -49,4 +49,13 @@ test("Brainstorm suppresses empty, uncertain and error-style responses", () => {
   assert.equal(cleanAnswer("API error: unavailable"), "");
   assert.equal(cleanAnswer("I cannot verify this"), "");
   assert.equal(cleanAnswer("Paris"), "Paris");
+});
+
+
+test("Brainstorm answers the pressure-and-melting-point question correctly without an AI call", () => {
+  const question = "Question 1.⚽👨‍🍳\\nMention one substance that when there is increase in pressure there is increase in melting point.";
+  assert.equal(looksLikeQuestion(question), true);
+  assert.equal(getKnownAnswer(question), "Iron.");
+  assert.equal(getKnownAnswer("Mention one substance whose melting point increases with pressure."), "Iron.");
+  assert.equal(getKnownAnswer("Mention one substance whose melting point decreases with pressure."), "");
 });
