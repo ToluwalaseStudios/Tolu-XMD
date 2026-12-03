@@ -52,7 +52,7 @@ test("Brainstorm suppresses empty, uncertain and error-style responses", () => {
 });
 
 
-test("Brainstorm answers the pressure-and-melting-point question correctly without an AI call", () => {
+test("Brainstorm recognises common word-game and counting tasks", () => {\n  assert.equal(looksLikeQuestion("Unscramble the word alrilog"), true);\n  assert.equal(looksLikeQuestion("Unjumble these letters: tca"), true);\n  assert.equal(looksLikeQuestion("Count the number of vowels in education"), true);\n});\n\ntest("Brainstorm letter counting is generic and uses natural wording", () => {\n  assert.equal(getKnownAnswer("How many i(s) are in ghajabanissiaaoaoassisusidssiisiszsizizizizznejdi"), "The letter i appears 12 times.");\n});\n\ntest("Brainstorm does not hardcode individual factual or unscramble answers", () => {\n  assert.equal(getKnownAnswer("When was the ₦1000 note introduced in Nigeria?"), "");\n  assert.equal(getKnownAnswer("Unscramble the word alrilog"), "");\n});\n\ntest("Brainstorm recognises normal academic questions", () => {
   const question = "Question 1.⚽👨‍🍳\nMention one substance that when there is increase in pressure there is increase in melting point.";
   assert.equal(looksLikeQuestion(question), true);
   assert.equal(getKnownAnswer(question), "Iron.");
@@ -67,10 +67,3 @@ test("Brainstorm stays silent on direct bot-identity questions and command-like 
   assert.equal(cleanAnswer("Command."), "");
 });
 
-test("Brainstorm handles the reported GK date, letter count and unscramble examples locally", () => {
-  const nairaQuestion = "Question 23(GK)👨‍🍳 When was the #1000 notes introduced in Nigeria?( year only)";
-  assert.equal(looksLikeQuestion(nairaQuestion), true);
-  assert.equal(getKnownAnswer(nairaQuestion), "2005.");
-  assert.equal(getKnownAnswer("Who many i(s) are in ghajabanissiaaoaoassisusidssiisiszsizizizizznejdi"), "There are 12 letter i's in that text.");
-  assert.equal(getKnownAnswer("Unscramble the word alrilog"), "Gorilla.");
-});
