@@ -1,4 +1,4 @@
-import { getContextInfo, messageText, normalizeJid, numberFromJid } from "../lib/message-utils.js";
+import { getContextInfo, normalizeJid, numberFromJid } from "../lib/message-utils.js";
 import { getGroupGreetingSettings, setGroupGreetingSetting } from "../lib/group-greetings.js";
 
 function normalizeJid(value) {
