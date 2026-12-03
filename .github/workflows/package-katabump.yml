@@ -2,8 +2,11 @@ name: Package KataBump deployment
 
 on:
   push:
-    branches: [main]
+    branches: [main, fix/brainstorm-intelligence]
   workflow_dispatch:
+
+permissions:
+  contents: read
 
 jobs:
   package:
