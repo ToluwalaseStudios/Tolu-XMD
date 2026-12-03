@@ -1,0 +1,31 @@
+name: Build Brainstorm KataBump ZIP
+
+on:
+  push:
+    branches:
+      - fix/brainstorm-intelligence
+
+permissions:
+  contents: read
+
+jobs:
+  package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out the updated bot
+        uses: actions/checkout@v4
+        with:
+          ref: fix/brainstorm-intelligence
+
+      - name: Create deployment ZIP
+        run: |
+          zip -r Toluwalase-XMD-Brainstorm.zip . \
+            -x ".git/*" \
+            -x ".github/workflows/build-brainstorm-zip.yml"
+
+      - name: Upload deployment ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: Toluwalase-XMD-Brainstorm
+          path: Toluwalase-XMD-Brainstorm.zip
+          retention-days: 7
