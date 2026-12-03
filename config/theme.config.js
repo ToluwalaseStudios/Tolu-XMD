@@ -13,6 +13,6 @@ export default Object.freeze({
     { key: "Media Tools", title: "🛠 MEDIA TOOLS", commandNames: ["vv", "vv2", "vvreact", "lyrics"] },
     { key: "Chat Privacy", title: "🔒 CHAT PRIVACY", commandNames: ["antidelete", "privacy"] },
     { key: "Status Tools", title: "📱 STATUS TOOLS", commandNames: ["gcstatusdm", "gcstatus", "autostatus", "statusreact", "statusreactmode", "statusreactkeys", "statusdraft", "statusideas"] },
-    { key: "Owner Tools", title: "👑 OWNER TOOLS", commandNames: ["setprefix", "mode", "runtime", "setname", "setbio"] }
+    { key: "Owner Tools", title: "👑 OWNER TOOLS", commandNames: ["setprefix", "mode", "runtime", "setname", "setbio", "brainstorm"] }
   ]
 });
