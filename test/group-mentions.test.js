@@ -113,7 +113,8 @@ test("tagall replying to a message keeps the compact mention payload and quote",
   await tagAll.run(ctx);
   assert.equal(sent.length, 1);
   assert.equal(sent[0][1].text, "@all");
-  assert.deepEqual(sent[0][1].mentions, [SENDER, OTHER]);
+  assert.equal(sent[0][1].mentionAll, true);
+  assert.equal("mentions" in sent[0][1], false);
   assert.equal(sent[0][2].quoted, original);
 });
 
