@@ -9,6 +9,12 @@ test("Brainstorm detects clear general and academic questions", () => {
   assert.equal(looksLikeQuestion("Anyone know the formula for acceleration"), true);
 });
 
+test("Brainstorm ignores greetings and questions about the bot", () => {
+  assert.equal(looksLikeQuestion("Good evening"), false);
+  assert.equal(looksLikeQuestion("Who are you?"), false);
+  assert.equal(looksLikeQuestion("How are you?"), false);
+});
+
 test("Brainstorm ignores ordinary chat and questions aimed at a person", () => {
   assert.equal(looksLikeQuestion("Good morning everyone"), false);
   assert.equal(looksLikeQuestion("I will be there soon"), false);
