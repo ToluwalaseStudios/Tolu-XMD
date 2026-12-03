@@ -7,7 +7,7 @@ import { loadCommands, resolveCommandInput } from "../handlers/command-loader.js
 
 const tagAll = groupCommands.find(command => command.name === "tagall");
 
-function createContext({ jid = "120363000000000000@g.us", args = "", message, cachedQuote, sendError, groupSize = 10, participants = [], senderJid = "2348012345678@s.whatsapp.net", botJid = "2348000000000@s.whatsapp.net", metadataError } = {}) {
+function createContext({ jid = "120363000000000000@g.us", args = "", message, cachedQuote, sendError, groupSize = 10, participants = [{ id: "2348012345678@s.whatsapp.net" }], senderJid = "2348012345678@s.whatsapp.net", botJid = "2348000000000@s.whatsapp.net", metadataError } = {}) {
   const sent = [];
   const replies = [];
   const ctx = {
