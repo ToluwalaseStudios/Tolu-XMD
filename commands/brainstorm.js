@@ -9,7 +9,7 @@ async function fetchGroups(ctx) {
   return Object.entries(result || {})
     .map(([jid, metadata]) => ({
       jid,
-      name: String(metadata?.subject || "Unnamed group").replace(/[\\r\\n]/g, " ").trim()
+      name: String(metadata?.subject || "Unnamed group").replace(/[\r\n]/g, " ").trim()
     }))
     .filter(group => group.jid.endsWith("@g.us"))
     .sort((a, b) => a.name.localeCompare(b.name));
@@ -24,7 +24,7 @@ function requireOwnerDm(ctx) {
 async function replyInChunks(ctx, title, lines, limit = 3200) {
   let message = title;
   for (const line of lines) {
-    const addition = "\\n" + line;
+    const addition = "\n" + line;
     if (message.length + addition.length > limit && message !== title) {
       await ctx.reply(message);
       message = title + " (continued)";
@@ -36,7 +36,7 @@ async function replyInChunks(ctx, title, lines, limit = 3200) {
 }
 
 function normalizeName(value) {
-  return String(value || "").trim().replace(/^["']|["']$/g, "").replace(/\\s+/g, " ").toLowerCase();
+  return String(value || "").trim().replace(/^["']|["']$/g, "").replace(/\s+/g, " ").toLowerCase();
 }
 
 function findMatches(groups, query) {
@@ -55,7 +55,7 @@ export default {
   run: async ctx => {
     if (!requireOwnerDm(ctx)) return;
     const rawArgs = String(ctx.args || "").trim();
-    const [actionRaw, ...rest] = rawArgs.split(/\\s+/);
+    const [actionRaw, ...rest] = rawArgs.split(/\s+/);
     const action = String(actionRaw || "").toLowerCase();
     const target = rest.join(" ").trim();
 
@@ -69,7 +69,7 @@ export default {
         "brainstorm on Group Name — enable by name",
         "brainstorm off Group Name — disable by name",
         "brainstorm list — show enabled groups"
-      ].join("\\n"));
+      ].join("\n"));
     }
 
     if (action === "groups" || action === "find" || action === "search" ||
@@ -103,7 +103,7 @@ export default {
       }
 
       let selected;
-      if (/^\\d+$/.test(target)) {
+      if (/^\d+$/.test(target)) {
         const index = Number(target) - 1;
         if (!Number.isSafeInteger(index) || index < 0 || index >= groups.length) {
           return ctx.reply("That group number isn't in the current list. Send brainstorm groups to refresh it.");
