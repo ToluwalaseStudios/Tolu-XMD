@@ -76,7 +76,7 @@ test("tagall sends compact @all text with individual mention metadata", async ()
 
 test("tagall does not block a regular member when the bot is not admin in a large group", async () => {
   const participants = Array.from({ length: 120 }, (_, index) => ({
-    id: `234800000${String(index).padStart(4, "0")}@s.whatsapp.net`,
+    id: `234899900${String(index).padStart(4, "0")}@s.whatsapp.net`,
     admin: index === 0 ? "admin" : null
   }));
   participants[1] = { id: SENDER, admin: null };
