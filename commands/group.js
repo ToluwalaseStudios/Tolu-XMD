@@ -1,4 +1,4 @@
-import { numberFromJid } from "../lib/message-utils.js";
+import { getContextInfo, messageText, numberFromJid } from "../lib/message-utils.js";
 import { getGroupGreetingSettings, setGroupGreetingSetting } from "../lib/group-greetings.js";
 
 function normalizeJid(value) {
@@ -219,25 +219,65 @@ export default [
       mentions
     });
   }),
-  makeGroupCommand("tagall", "Mention group members (group-admin only).", async ctx => {
-    const group = await requireGroupAdmin(ctx);
-    if (!group) return;
-    const members = group.participants.map(participantJid).filter(Boolean);
-    if (!members.length) {
-      await ctx.reply("No group participants were found.");
+  makeGroupCommand("tagall", "Send WhatsApp's native @all mention without listing individual members.", async ctx => {
+    if (!String(ctx.jid || "").endsWith("@g.us")) {
+      await ctx.reply("Use " + ctx.config.prefix + "tagall inside a WhatsApp group.");
       return;
     }
-    if (members.length > 150) {
-      await ctx.reply("This group has more than 150 members. Tagging is capped to protect the chat from excessive mentions.");
-      return;
+
+    const args = String(ctx.args || "")
+      .replace(/\u0000/g, "")
+      .replace(/\r\n?/g, "\n")
+      .trim()
+      .slice(0, 1200);
+    const contextInfo = getContextInfo(ctx.msg?.message) || {};
+    const quotedMessage = contextInfo.quotedMessage || null;
+    const quotedText = messageText(quotedMessage);
+    const quoteKey = contextInfo.stanzaId
+      ? {
+          remoteJid: ctx.jid,
+          id: String(contextInfo.stanzaId),
+          ...(contextInfo.participant ? { participant: contextInfo.participant } : {})
+        }
+      : null;
+
+    let quoted = quoteKey ? ctx.getMessageByKey?.(quoteKey) : null;
+    if (!quoted && quoteKey && quotedMessage) {
+      quoted = {
+        key: {
+          ...quoteKey,
+          fromMe: false
+        },
+        message: quotedMessage
+      };
     }
-    const message = safeText(ctx.args, 240) || "📢 Attention everyone!";
-    const mentionsText = members.map(jid => "@" + numberFromJid(jid)).join(" ");
-    await ctx.sock.sendMessage(ctx.jid, {
-      text: message + "\n\n" + mentionsText,
-      mentions: members
-    });
-  }),
+
+    // If the command replies to an existing message, quote that message.
+    // Otherwise, append the supplied text after the single native @all token.
+    const text = args ? "@all " + args : "@all";
+    try {
+      await ctx.sock.sendMessage(
+        ctx.jid,
+        { text, mentionAll: true },
+        quoted ? { quoted } : {}
+      );
+    } catch (error) {
+      const statusCode = Number(
+        error?.output?.statusCode || error?.data?.statusCode || error?.statusCode || 0
+      );
+      const reason = String(error?.message || error?.data?.message || "");
+      if ([401, 403].includes(statusCode) ||
+          /not[- ]authorized|forbidden|permission|admin|not allowed/i.test(reason)) {
+        await ctx.reply(
+          "WhatsApp rejected the native @all mention. In groups with more than 32 members, " +
+          "WhatsApp restricts @all to admins, so the bot account must have that permission. " +
+          "I did not send a long list of individual member tags."
+        );
+        return;
+      }
+      throw error;
+    }
+  }, ["all", "tag all", "everyone", "mentionall"]),
   makeGroupCommand("link", "Get the group's invite link (group-admin only).", async ctx => {
     const group = await requireGroupAdmin(ctx, true);
     if (!group) return;
