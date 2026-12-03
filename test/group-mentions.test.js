@@ -44,72 +44,62 @@ test("tagall is registered with short and natural aliases", () => {
   }
 });
 
-test("tagall sends one native @all mention and does not enumerate participants", async () => {
-  const { ctx, sent } = createContext({ args: "Meeting starts at 5 PM. Please be on time." });
+test("tagall sends compact text with individual mention metadata and no visible member list", async () => {
+  const participants = [
+    { id: "2348011111111@s.whatsapp.net" },
+    { id: "2348022222222@s.whatsapp.net" },
+    { id: "2348033333333@s.whatsapp.net" }
+  ];
+  const { ctx, sent } = createContext({ args: "Meeting starts at 5 PM.", participants });
 
   await tagAll.run(ctx);
 
   assert.equal(sent.length, 1);
   assert.equal(sent[0][0], ctx.jid);
   assert.deepEqual(sent[0][1], {
-    text: "@all Meeting starts at 5 PM. Please be on time.",
-    mentionAll: true
+    text: "@all Meeting starts at 5 PM.",
+    mentions: participants.map(item => item.id)
   });
   assert.deepEqual(sent[0][2], {});
-  assert.equal("mentions" in sent[0][1], false);
+  assert.equal(sent[0][1].text.includes("2348"), false);
 });
 
-test("tagall allows a regular member in groups with 32 or fewer participants", async () => {
-  const { ctx, sent, replies } = createContext({ groupSize: 32 });
+test("tagall allows a non-admin to tag every participant in a 1,500-member group without bot-admin status", async () => {
+  const participants = Array.from({ length: 1500 }, (_, index) => ({
+    id: String(2348000000000 + index) + "@s.whatsapp.net",
+    admin: null
+  }));
+  const { ctx, sent, replies } = createContext({
+    groupSize: 1500,
+    participants,
+    botJid: "2348999999999@s.whatsapp.net"
+  });
   await tagAll.run(ctx);
   assert.equal(sent.length, 1);
+  assert.equal(sent[0][1].text, "@all");
+  assert.equal(sent[0][1].mentions.length, 1500);
   assert.deepEqual(replies, []);
 });
 
-test("tagall allows a regular member to invoke it when the bot is an admin in a large group", async () => {
-  const { ctx, sent, replies } = createContext({
-    groupSize: 1500,
+test("tagall deduplicates participant JIDs and supports LID identifiers", async () => {
+  const { ctx, sent } = createContext({
     participants: [
-      { id: "2348012345678@s.whatsapp.net", admin: null },
-      { id: "2348000000000@s.whatsapp.net", admin: "admin" }
+      { id: "2348012345678@s.whatsapp.net", lid: "123456789@lid" },
+      { id: "2348012345678@s.whatsapp.net" }
     ]
   });
   await tagAll.run(ctx);
-  assert.equal(sent.length, 1);
-  assert.deepEqual(sent[0][1], { text: "@all", mentionAll: true });
-  assert.deepEqual(replies, []);
+  assert.deepEqual(sent[0][1].mentions, [
+    "2348012345678@s.whatsapp.net",
+    "123456789@lid"
+  ]);
 });
 
-test("tagall blocks a large-group @all when the bot itself is not an admin", async () => {
-  const { ctx, sent, replies } = createContext({
-    groupSize: 1500,
-    participants: [
-      { id: "2348012345678@s.whatsapp.net", admin: null },
-      { id: "2348099999999@s.whatsapp.net", admin: "admin" }
-    ]
-  });
+test("tagall does not send if the group member list is empty", async () => {
+  const { ctx, sent, replies } = createContext({ participants: [] });
   await tagAll.run(ctx);
   assert.equal(sent.length, 0);
-  assert.equal(replies.length, 1);
-  assert.match(replies[0], /Toluwalase XMD itself to be a group admin/i);
-});
-
-test("a regular member can still use native @all in a group of 32 even when the bot is not admin", async () => {
-  const { ctx, sent, replies } = createContext({
-    groupSize: 32,
-    participants: [{ id: "2348012345678@s.whatsapp.net", admin: null }]
-  });
-  await tagAll.run(ctx);
-  assert.equal(sent.length, 1);
-  assert.deepEqual(replies, []);
-});
-
-test("tagall fails closed when group metadata cannot be verified", async () => {
-  const { ctx, sent, replies } = createContext({ metadataError: new Error("offline") });
-  await tagAll.run(ctx);
-  assert.equal(sent.length, 0);
-  assert.equal(replies.length, 1);
-  assert.match(replies[0], /couldn't verify this group's settings/i);
+  assert.match(replies[0], /couldn't retrieve the group members/i);
 });
 
 test("tagall replying to a message uses one native @all and quotes the original", async () => {
@@ -201,7 +191,7 @@ test("tagall refuses private chats without sending anything", async () => {
   assert.match(replies[0], /inside a WhatsApp group/i);
 });
 
-test("tagall explains native WhatsApp permission rejection without fake fallback", async () => {
+test("tagall explains a WhatsApp mention rejection without pretending it succeeded", async () => {
   const error = new Error("not-authorized");
   error.output = { statusCode: 403 };
   const { ctx, sent, replies } = createContext({ sendError: error });
@@ -210,8 +200,7 @@ test("tagall explains native WhatsApp permission rejection without fake fallback
 
   assert.equal(sent.length, 0);
   assert.equal(replies.length, 1);
-  assert.match(replies[0], /groups with more than 32 members/i);
-  assert.match(replies[0], /did not send a long list/i);
+  assert.match(replies[0], /WhatsApp rejected the group mention message/i);
 });
 
 test("tagall lets unexpected send errors reach the central command error handler", async () => {
