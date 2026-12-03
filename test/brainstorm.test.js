@@ -18,6 +18,17 @@ test("Brainstorm detects numbered questions with emoji and extra instructions", 
   assert.equal(looksLikeQuestion("Q17. 🧪 The MOST important use of hydrogen is?"), true);
 });
 
+test("Brainstorm accepts common exam layouts and ignores decorative formatting", () => {
+  assert.equal(looksLikeQuestion("Question 22.👨‍🍳✨\n\nHow many times is Deuterium(heavy water) denser than water(H2O)?👨‍🍳\n\nDont give me percentage value.☝️🌚"), true);
+  assert.equal(looksLikeQuestion("Q17. 🧪 The MOST important use of hydrogen is?"), true);
+  assert.equal(looksLikeQuestion("22) [CHEMISTRY]\n\nWhat is the formula of washing soda?\n\nAnswer in one line."), true);
+  assert.equal(looksLikeQuestion("Please explain osmosis in simple terms."), true);
+  assert.equal(looksLikeQuestion("Good evening"), false);
+  assert.equal(looksLikeQuestion("Who are you?"), false);
+  assert.equal(looksLikeQuestion("How are you?"), false);
+  assert.equal(looksLikeQuestion("I will send it later."), false);
+});
+
 test("Brainstorm ignores greetings and questions about the bot", () => {
   assert.equal(looksLikeQuestion("Good evening"), false);
   assert.equal(looksLikeQuestion("Who are you?"), false);
