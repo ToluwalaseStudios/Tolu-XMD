@@ -59,7 +59,7 @@ test("tagall is registered with short and natural aliases", () => {
   }
 });
 
-test("tagall sends compact @all text with individual mention metadata", async () => {
+test("tagall sends a native compact @all mention without listing member JIDs", async () => {
   const { ctx, sent, replies } = createContext({ args: "Meeting starts at 5 PM." });
   await tagAll.run(ctx);
 
@@ -67,29 +67,22 @@ test("tagall sends compact @all text with individual mention metadata", async ()
   assert.equal(sent[0][0], GROUP);
   assert.deepEqual(sent[0][1], {
     text: "@all Meeting starts at 5 PM.",
-    mentions: [SENDER, OTHER]
+    mentionAll: true
   });
   assert.deepEqual(sent[0][2], {});
-  assert.equal("mentionAll" in sent[0][1], false);
+  assert.equal(sent[0][1].mentionAll, true);
+  assert.equal("mentions" in sent[0][1], false);
   assert.deepEqual(replies, []);
 });
 
-test("tagall does not block a regular member when the bot is not admin in a large group", async () => {
-  const participants = Array.from({ length: 120 }, (_, index) => ({
-    id: `234899900${String(index).padStart(4, "0")}@s.whatsapp.net`,
-    admin: index === 0 ? "admin" : null
-  }));
-  participants[1] = { id: SENDER, admin: null };
-  participants[2] = { id: BOT, admin: null };
-
-  const { ctx, sent, replies } = createContext({ participants });
+test("tagall does not require participant JIDs or bot admin status", async () => {
+  const { ctx, sent, replies } = createContext({ participants: [] });
   await tagAll.run(ctx);
 
   assert.equal(sent.length, 1);
   assert.equal(sent[0][1].text, "@all");
-  assert.equal(sent[0][1].mentions.length, 119);
-  assert.ok(sent[0][1].mentions.includes(SENDER));
-  assert.ok(!sent[0][1].mentions.includes(BOT));
+  assert.equal(sent[0][1].mentionAll, true);
+  assert.equal("mentions" in sent[0][1], false);
   assert.deepEqual(replies, []);
 });
 
@@ -140,12 +133,12 @@ test("tagall refuses private chats without sending anything", async () => {
   assert.match(replies[0], /inside a WhatsApp group/i);
 });
 
-test("tagall does not send when no member JIDs are available", async () => {
+test("tagall does not depend on enumerating individual member JIDs", async () => {
   const { ctx, sent, replies } = createContext({ participants: [] });
   await tagAll.run(ctx);
-  assert.equal(sent.length, 0);
-  assert.equal(replies.length, 1);
-  assert.match(replies[0], /couldn't find any group members/i);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0][1].mentionAll, true);
+  assert.deepEqual(replies, []);
 });
 
 test("command loader resolves !all and !tag all to tagall", async () => {
