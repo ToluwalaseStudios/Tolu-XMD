@@ -234,17 +234,24 @@ export default [
     }
 
     const participants = Array.isArray(metadata?.participants) ? metadata.participants : [];
-    // Use Baileys' ordinary per-recipient mention metadata rather than the
-    // native WhatsApp mentionAll flag. The visible message stays compact;
-    // WhatsApp receives the participant JIDs in contextInfo.mentionedJid.
-    // This is a normal group message sent by the connected account, so the
-    // invoking member does not need to be a group admin.
-    const mentions = [...new Set(participants
-      .flatMap(participantJids)
-      .filter(jid => jid.endsWith("@s.whatsapp.net") || jid.endsWith("@lid")))];
-    if (!mentions.length) {
-      await ctx.reply("I couldn't retrieve the group members to tag. No message was sent.");
-      return;
+    const groupSize = Number(metadata?.size) || participants.length;
+    // WhatsApp evaluates the permissions of the account that sends the message.
+    // In large groups, the bot itself must therefore be an admin. The member
+    // invoking the command does not become the sender; the bot sends the native
+    // @all message using its own group role.
+    if (groupSize > 32) {
+      const selfIds = [
+        normalizeJid(ctx.sock.user?.id),
+        normalizeJid(ctx.sock.user?.lid)
+      ].filter(Boolean);
+      const botIsAdmin = participants.some(participant =>
+        isAdmin(participant) && participantJids(participant).some(jid => selfIds.includes(jid))
+      );
+
+      if (!botIsAdmin) {
+        await ctx.reply("For groups with more than 32 members, WhatsApp requires Toluwalase XMD itself to be a group admin to send native @all. Make the bot an admin and try again. No mention was sent.");
+        return;
+      }
     }
 
     const args = String(ctx.args || "")
@@ -274,13 +281,12 @@ export default [
     }
 
     // If the command replies to an existing message, quote that message.
-    // Keep the message compact: all recipient JIDs are carried as mention
-    // metadata, not printed as a visible list in the message body.
+    // Otherwise, append the supplied text after the single native @all token.
     const text = args ? "@all " + args : "@all";
     try {
       await ctx.sock.sendMessage(
         ctx.jid,
-        { text, mentions },
+        { text, mentionAll: true },
         quoted ? { quoted } : {}
       );
     } catch (error) {
@@ -291,7 +297,9 @@ export default [
       if ([401, 403].includes(statusCode) ||
           /not[- ]authorized|forbidden|permission|admin|not allowed/i.test(reason)) {
         await ctx.reply(
-          "WhatsApp rejected the group mention message. No message was sent."
+          "WhatsApp rejected the native @all mention. In groups with more than 32 members, " +
+          "WhatsApp restricts @all to admins, so the bot account must have that permission. " +
+          "I did not send a long list of individual member tags."
         );
         return;
       }
