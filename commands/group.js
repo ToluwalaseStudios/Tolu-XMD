@@ -219,7 +219,7 @@ export default [
       mentions
     });
   }),
-  makeGroupCommand("tagall", "Send one compact @all message with individual member mention metadata.", async ctx => {
+  makeGroupCommand("tagall", "Send a native compact @all group mention.", async ctx => {
     if (!String(ctx.jid || "").endsWith("@g.us")) {
       await ctx.reply("Use " + ctx.config.prefix + "tagall inside a WhatsApp group.");
       return;
@@ -230,24 +230,6 @@ export default [
       metadata = await ctx.sock.groupMetadata(ctx.jid);
     } catch {
       await ctx.reply("I couldn't load this group's members, so no mention was sent. Please try again.");
-      return;
-    }
-
-    const participants = Array.isArray(metadata?.participants) ? metadata.participants : [];
-    const selfIds = [
-      normalizeJid(ctx.sock.user?.id),
-      normalizeJid(ctx.sock.user?.lid)
-    ].filter(Boolean);
-    // Build a normal Baileys mentions[] list from the participant JIDs.
-    // The bot's own account is excluded because it is the sender.
-    const mentions = [...new Set(
-      participants
-        .map(participantJid)
-        .filter(jid => jid && !selfIds.includes(jid))
-    )];
-
-    if (!mentions.length) {
-      await ctx.reply("I couldn't find any group members to mention. No message was sent.");
       return;
     }
 
@@ -282,7 +264,7 @@ export default [
     const text = args ? "@all " + args : "@all";
     await ctx.sock.sendMessage(
       ctx.jid,
-      { text, mentions },
+      { text, mentionAll: true },
       quoted ? { quoted } : {}
     );
   }, ["all", "tag all", "everyone", "mentionall"]),
