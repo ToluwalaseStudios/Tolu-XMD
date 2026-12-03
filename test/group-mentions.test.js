@@ -118,12 +118,12 @@ test("tagall replying to a message keeps the compact mention payload and quote",
   assert.equal(sent[0][2].quoted, original);
 });
 
-test("tagall fails closed when group metadata cannot be loaded", async () => {
+test("tagall sends native @all without fetching group metadata", async () => {
   const { ctx, sent, replies } = createContext({ metadataError: new Error("offline") });
   await tagAll.run(ctx);
-  assert.equal(sent.length, 0);
-  assert.equal(replies.length, 1);
-  assert.match(replies[0], /couldn't load this group's members/i);
+  assert.equal(sent.length, 1);
+  assert.equal(sent[0][1].mentionAll, true);
+  assert.deepEqual(replies, []);
 });
 
 test("tagall refuses private chats without sending anything", async () => {
