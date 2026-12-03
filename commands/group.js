@@ -225,14 +225,6 @@ export default [
       return;
     }
 
-    let metadata;
-    try {
-      metadata = await ctx.sock.groupMetadata(ctx.jid);
-    } catch {
-      await ctx.reply("I couldn't load this group's members, so no mention was sent. Please try again.");
-      return;
-    }
-
     const args = String(ctx.args || "")
       .replace(/\u0000/g, "")
       .replace(/\r\n?/g, "\n")
