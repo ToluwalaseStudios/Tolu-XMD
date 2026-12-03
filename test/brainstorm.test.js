@@ -59,3 +59,16 @@ test("Brainstorm answers the pressure-and-melting-point question correctly witho
   assert.equal(getKnownAnswer("Mention one substance whose melting point increases with pressure."), "Iron.");
   assert.equal(getKnownAnswer("Mention one substance whose melting point decreases with pressure."), "");
 });
+
+
+test("Brainstorm stays silent on direct bot-identity questions and command-like model replies", () => {
+  assert.equal(looksLikeQuestion("What is your name"), false);
+  assert.equal(looksLikeQuestion("What your name"), false);
+  assert.equal(cleanAnswer("Command."), "");
+});
+
+test("Brainstorm handles the reported GK date, letter count and unscramble examples locally", () => {
+  assert.equal(getKnownAnswer("Question 23(GK)👨‍🍳 When was the #1000 notes introduced in Nigeria?( year only)"), "2005.");
+  assert.equal(getKnownAnswer("Who many i(s) are in ghajabanissiaaoaoassisusidssiisiszsizizizizznejdi"), "There are 12 letter i's in that text.");
+  assert.equal(getKnownAnswer("Unscramble the word alrilog"), "Gorilla.");
+});
