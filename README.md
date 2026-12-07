@@ -29,7 +29,7 @@ official WhiskeySockets Baileys package.
 
 The prefix defaults to `!`. If you change it, use the new prefix for subsequent commands.
 
-`!song <title or artist>` and `!play <search phrase>` search through Toluwalase API. `!song <public media URL>` downloads audio, while `!fb`, `!instagram`, `!twitter`, `!tiktok`, `!ytmp4`, `!ytvideo`, and `!aio` download supported public video links through the same API. `!ytaudio` searches and sends audio. All commands require the API key and are subject to the API's supported-source list, platform restrictions, and file-size limits. Keep `TOLUWALASE_API_KEY` private; do not post it in chats or commit it to the repository.
+`!song <title or artist>` and `!play <search phrase>` try Toluwalase API first. `!song <public media URL>` downloads audio, while `!fb`, `!instagram`, `!twitter`, `!tiktok`, `!ytmp4`, `!ytvideo`, and `!aio` try the same API first for supported public media links. If it fails, the bot attempts its configured legacy fallbacks (Zuko and OmegaTech for supported video links; Apple Music, OmegaTech Play, Audiomack and Ceenaija for song searches). `!ytaudio` also uses the backup search providers if the primary API fails. Backup providers are independent services and may also be unavailable. All commands require the Toluwalase API key for the primary attempt and remain subject to each provider's source restrictions and file-size limits. Keep `TOLUWALASE_API_KEY` private; do not post it in chats or commit it to the repository.
 
 ## Persistent storage
 
