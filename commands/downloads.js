@@ -675,33 +675,56 @@ async function downloadSongFromToluwalaseApi(query) {
   const apiKey = String(process.env.TOLUWALASE_API_KEY || "").trim();
   if (!apiKey) throw new Error("TOLUWALASE_API_KEY is not configured in the bot environment.");
 
-  const searchUrl = new URL(base + "/v1/search");
-  searchUrl.searchParams.set("q", query);
-  searchUrl.searchParams.set("source", "auto");
-  searchUrl.searchParams.set("limit", "8");
+  let mediaPageUrl = "";
+  let title = query;
+  let source = "Toluwalase API";
 
-  const searchResponse = await fetch(searchUrl, {
-    headers: { accept: "application/json", "x-api-key": apiKey },
-    signal: AbortSignal.timeout(50000)
-  });
-  let searchPayload;
-  try { searchPayload = await searchResponse.json(); }
-  catch { throw new Error("Toluwalase API search returned an unreadable response."); }
-  if (!searchResponse.ok) {
-    const detail = searchPayload?.detail || searchPayload?.message || "Search request failed.";
-    throw new Error("Toluwalase API search: " + String(detail).slice(0, 180));
+  if (/^https:\/\//i.test(query)) {
+    mediaPageUrl = query;
+    try {
+      const infoUrl = new URL(base + "/v1/info");
+      infoUrl.searchParams.set("url", mediaPageUrl);
+      const infoResponse = await fetch(infoUrl, {
+        headers: { accept: "application/json", "x-api-key": apiKey },
+        signal: AbortSignal.timeout(35000)
+      });
+      if (infoResponse.ok) {
+        const info = await infoResponse.json();
+        title = String(info?.title || title);
+        source = info?.source || source;
+      }
+    } catch {}
+  } else {
+    const searchUrl = new URL(base + "/v1/search");
+    searchUrl.searchParams.set("q", query);
+    searchUrl.searchParams.set("source", "auto");
+    searchUrl.searchParams.set("limit", "8");
+
+    const searchResponse = await fetch(searchUrl, {
+      headers: { accept: "application/json", "x-api-key": apiKey },
+      signal: AbortSignal.timeout(50000)
+    });
+    let searchPayload;
+    try { searchPayload = await searchResponse.json(); }
+    catch { throw new Error("Toluwalase API search returned an unreadable response."); }
+    if (!searchResponse.ok) {
+      const detail = searchPayload?.detail || searchPayload?.message || "Search request failed.";
+      throw new Error("Toluwalase API search: " + String(detail).slice(0, 180));
+    }
+
+    const results = Array.isArray(searchPayload?.results) ? searchPayload.results : [];
+    const selected = results.find(item =>
+      (typeof item?.url === "string" && /^https:\/\//i.test(item.url)) ||
+      ((item?.source || searchPayload?.source) === "youtube" &&
+        typeof item?.id === "string" && /^[A-Za-z0-9_-]{11}$/.test(item.id))
+    );
+    if (!selected) throw new Error("Toluwalase API found no downloadable song result.");
+    mediaPageUrl = /^https:\/\//i.test(String(selected.url || ""))
+      ? selected.url
+      : "https://www.youtube.com/watch?v=" + selected.id;
+    title = String(selected.title || query);
+    source = searchPayload.source || selected.source || source;
   }
-
-  const results = Array.isArray(searchPayload?.results) ? searchPayload.results : [];
-  const selected = results.find(item =>
-    (typeof item?.url === "string" && /^https:\/\//i.test(item.url)) ||
-    ((item?.source || searchPayload?.source) === "youtube" &&
-      typeof item?.id === "string" && /^[A-Za-z0-9_-]{11}$/.test(item.id))
-  );
-  if (!selected) throw new Error("Toluwalase API found no downloadable song result.");
-  const mediaPageUrl = /^https:\/\//i.test(String(selected.url || ""))
-    ? selected.url
-    : "https://www.youtube.com/watch?v=" + selected.id;
 
   const downloadUrl = new URL(base + "/v1/download");
   downloadUrl.searchParams.set("url", mediaPageUrl);
@@ -726,11 +749,11 @@ async function downloadSongFromToluwalaseApi(query) {
     (bytes.length > 1 && bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0);
   if (!isMp3) throw new Error("Toluwalase API response was not a valid MP3 file.");
 
-  const title = String(selected.title || query).replace(/[\r\n*_~]/g, " ").slice(0, 140);
+  title = String(title || query).replace(/[\r\n*_~]/g, " ").slice(0, 140);
   return {
     title,
     media: { buffer: bytes, mimetype: "audio/mpeg", extension: "mp3", kind: "audio" },
-    source: searchPayload.source || selected.source || "Toluwalase API"
+    source
   };
 }
 
