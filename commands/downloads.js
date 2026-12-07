@@ -375,7 +375,7 @@ export default [
   {
     name: "aio",
     category: "Downloads",
-    description: "Download supported public media links through the LUMINA all-in-one provider.",
+    description: "Download supported public media links through Toluwalase API.",
     run: async ctx => {
       const url = requirePlatformUrl(ctx, "supported media", [
         ...PLATFORM_HOSTS.fb, ...PLATFORM_HOSTS.twitter, ...PLATFORM_HOSTS.instagram,
@@ -387,7 +387,7 @@ export default [
   {
     name: "fb",
     category: "Downloads",
-    description: "Download a Facebook video using the all-in-one media provider.",
+    description: "Download a Facebook video using Toluwalase API.",
     run: async ctx => runAio(ctx, requirePlatformUrl(ctx, "Facebook", PLATFORM_HOSTS.fb), "FACEBOOK")
   },
   {
@@ -419,7 +419,7 @@ export default [
     name: "song",
     aliases: ["play2", "ytsearch", "musicsearch"],
     category: "Downloads",
-    description: "Search configured music providers and send audio for content you are authorised to download.",
+    description: "Search using Toluwalase API and send audio for content you are authorised to download.",
     run: runSong
   },
   {
