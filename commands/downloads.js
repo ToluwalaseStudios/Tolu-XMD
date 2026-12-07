@@ -335,7 +335,7 @@ async function downloadWithToluwalaseApi(input, format, fallbackTitle = "") {
 
 
 async function downloadSongFromToluwalaseApi(query) {
-  const base = String(process.env.TOLUWALASE_API_URL || "https://toluwalase-api.onrender.com").trim().replace(/\\/+$/, "");
+  const base = String(process.env.TOLUWALASE_API_URL || "https://toluwalase-api.onrender.com").trim().replace(/\/+$/, "");
   const apiKey = String(process.env.TOLUWALASE_API_KEY || "").trim();
   if (!apiKey) throw new Error("TOLUWALASE_API_KEY is not configured in the bot environment.");
 
@@ -379,7 +379,7 @@ async function downloadSongFromToluwalaseApi(query) {
   }
 
   const title = String(response.headers.get("x-media-title") || query)
-    .replace(/[\\r\\n*_~]/g, " ").slice(0, 140);
+    .replace(/[\r\n*_~]/g, " ").slice(0, 140);
   const source = String(response.headers.get("x-media-source") || "SoundCloud via Toluwalase API");
   return {
     title,
