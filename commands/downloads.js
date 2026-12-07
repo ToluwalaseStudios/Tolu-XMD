@@ -693,11 +693,18 @@ async function downloadSongFromToluwalaseApi(query) {
   }
 
   const results = Array.isArray(searchPayload?.results) ? searchPayload.results : [];
-  const selected = results.find(item => typeof item?.url === "string" && /^https:\/\//i.test(item.url));
+  const selected = results.find(item =>
+    (typeof item?.url === "string" && /^https:\/\//i.test(item.url)) ||
+    ((item?.source || searchPayload?.source) === "youtube" &&
+      typeof item?.id === "string" && /^[A-Za-z0-9_-]{11}$/.test(item.id))
+  );
   if (!selected) throw new Error("Toluwalase API found no downloadable song result.");
+  const mediaPageUrl = /^https:\/\//i.test(String(selected.url || ""))
+    ? selected.url
+    : "https://www.youtube.com/watch?v=" + selected.id;
 
   const downloadUrl = new URL(base + "/v1/download");
-  downloadUrl.searchParams.set("url", selected.url);
+  downloadUrl.searchParams.set("url", mediaPageUrl);
   downloadUrl.searchParams.set("format", "mp3");
   const response = await fetch(downloadUrl, {
     headers: { accept: "audio/mpeg,application/octet-stream", "x-api-key": apiKey },
