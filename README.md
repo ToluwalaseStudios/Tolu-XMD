@@ -16,7 +16,8 @@ official WhiskeySockets Baileys package.
 3. Copy `.env.example` to `.env`.
 4. Set `OWNER_NUMBER` to the WhatsApp number that owns the bot, using country code and digits only.
 5. Keep `BOT_MODE=public` initially. Set `BOT_MODE=private` if only the owner should be able to run commands.
-6. Start the bot with `npm start` and complete the pairing flow shown by the terminal/host logs.
+6. For `!song`, set `TOLUWALASE_API_URL=https://toluwalase-api.onrender.com` and `TOLUWALASE_API_KEY` to the same private key configured as `API_KEY` on the Toluwalase API's Render service.
+7. Start the bot with `npm start` and complete the pairing flow shown by the terminal/host logs.
 
 ## Commands
 
@@ -27,6 +28,8 @@ official WhiskeySockets Baileys package.
 - `!setprefix <prefix>` — change the command prefix (owner only).
 
 The prefix defaults to `!`. If you change it, use the new prefix for subsequent commands.
+
+`!song <title or artist>` searches the Toluwalase API first and sends the returned MP3 as WhatsApp audio. If that provider is unavailable, the command retains its existing music-provider fallbacks. Keep `TOLUWALASE_API_KEY` private; do not post it in chats or commit it to the repository.
 
 ## Persistent storage
 
