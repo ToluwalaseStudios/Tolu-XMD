@@ -16,7 +16,7 @@ official WhiskeySockets Baileys package.
 3. Copy `.env.example` to `.env`.
 4. Set `OWNER_NUMBER` to the WhatsApp number that owns the bot, using country code and digits only.
 5. Keep `BOT_MODE=public` initially. Set `BOT_MODE=private` if only the owner should be able to run commands.
-6. For `!song`, set `TOLUWALASE_API_URL=https://toluwalase-api.onrender.com` and `TOLUWALASE_API_KEY` to the same private key configured as `API_KEY` on the Toluwalase API's Render service.
+6. For all media downloads, set `TOLUWALASE_API_URL=https://toluwalase-api.onrender.com` and `TOLUWALASE_API_KEY` to the same private key configured as `API_KEY` on the Toluwalase API's Render service.
 7. Start the bot with `npm start` and complete the pairing flow shown by the terminal/host logs.
 
 ## Commands
@@ -29,7 +29,7 @@ official WhiskeySockets Baileys package.
 
 The prefix defaults to `!`. If you change it, use the new prefix for subsequent commands.
 
-`!song <title or artist>` searches the Toluwalase API and sends the selected MP3 as WhatsApp audio. `!song <public media URL>` downloads audio from a supported link. If the API is unavailable, song searches retain the existing music-provider fallbacks. Keep `TOLUWALASE_API_KEY` private; do not post it in chats or commit it to the repository.
+`!song <title or artist>` and `!play <search phrase>` search through Toluwalase API. `!song <public media URL>` downloads audio, while `!fb`, `!instagram`, `!twitter`, `!tiktok`, `!ytmp4`, `!ytvideo`, and `!aio` download supported public video links through the same API. `!ytaudio` searches and sends audio. All commands require the API key and are subject to the API's supported-source list, platform restrictions, and file-size limits. Keep `TOLUWALASE_API_KEY` private; do not post it in chats or commit it to the repository.
 
 ## Persistent storage
 
