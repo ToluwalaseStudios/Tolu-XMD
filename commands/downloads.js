@@ -849,6 +849,11 @@ async function runAio(ctx, sourceUrl, label = "MEDIA") {
 }
 
 async function runYouTubeSearchMedia(ctx, kind) {
+  // Audio search must use the dedicated SoundCloud-first song pipeline.
+  // Sending it through /v1/search + /v1/download can select a YouTube result
+  // and fail when YouTube blocks server-side extraction.
+  if (kind === "audio") return runSong(ctx);
+
   const query = String(ctx.args || "").trim();
   if (!query) throw new Error("Usage: " + ctx.config.prefix + ctx.commandName + " search phrase");
   if (/^https?:\/\//i.test(query)) throw new Error("Use a search phrase here; use !ytvideo with a YouTube link.");
