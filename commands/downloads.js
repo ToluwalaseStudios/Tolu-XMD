@@ -293,17 +293,11 @@ async function downloadWithToluwalaseApi(input, format, fallbackTitle = "") {
     mediaUrl = /^https:\/\//i.test(String(selected.url || "")) ? selected.url : "https://www.youtube.com/watch?v=" + selected.id;
     title = String(selected.title || title);
     source = String(selected.source || payload?.source || source);
-  } else {
-    try {
-      const infoResponse = await request("/v1/info", { url: mediaUrl }, 35000, "application/json");
-      const info = await infoResponse.json();
-      title = String(info?.title || title);
-      source = String(info?.source || source);
-    } catch (error) {
-      if (/not configured|valid x-api-key/i.test(String(error?.message || ""))) throw error;
-    }
   }
 
+  // Avoid a separate metadata extraction before downloading. The download
+  // endpoint performs its own extraction, so this removes a redundant request
+  // and avoids making YouTube's bot-check run twice.
   const response = await request("/v1/download", { url: mediaUrl, format }, 210000,
     format === "mp3" ? "audio/mpeg,application/octet-stream" : "video/mp4,application/octet-stream");
   const declaredLength = Number(response.headers.get("content-length") || 0);
@@ -849,11 +843,6 @@ async function runAio(ctx, sourceUrl, label = "MEDIA") {
 }
 
 async function runYouTubeSearchMedia(ctx, kind) {
-  // Audio search must use the dedicated SoundCloud-first song pipeline.
-  // Sending it through /v1/search + /v1/download can select a YouTube result
-  // and fail when YouTube blocks server-side extraction.
-  if (kind === "audio") return runSong(ctx);
-
   const query = String(ctx.args || "").trim();
   if (!query) throw new Error("Usage: " + ctx.config.prefix + ctx.commandName + " search phrase");
   if (/^https?:\/\//i.test(query)) throw new Error("Use a search phrase here; use !ytvideo with a YouTube link.");
