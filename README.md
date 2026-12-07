@@ -29,7 +29,7 @@ official WhiskeySockets Baileys package.
 
 The prefix defaults to `!`. If you change it, use the new prefix for subsequent commands.
 
-`!song <title or artist>` searches the Toluwalase API first and sends the returned MP3 as WhatsApp audio. If that provider is unavailable, the command retains its existing music-provider fallbacks. Keep `TOLUWALASE_API_KEY` private; do not post it in chats or commit it to the repository.
+`!song <title or artist>` searches the Toluwalase API and sends the selected MP3 as WhatsApp audio. `!song <public media URL>` downloads audio from a supported link. If the API is unavailable, song searches retain the existing music-provider fallbacks. Keep `TOLUWALASE_API_KEY` private; do not post it in chats or commit it to the repository.
 
 ## Persistent storage
 
