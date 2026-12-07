@@ -669,12 +669,81 @@ async function downloadFromCeenaija(query) {
   };
 }
 
+async function downloadSongFromToluwalaseApi(query) {
+  const base = String(process.env.TOLUWALASE_API_URL || "https://toluwalase-api.onrender.com")
+    .trim().replace(/\\/+$/, "");
+  const apiKey = String(process.env.TOLUWALASE_API_KEY || "").trim();
+  if (!apiKey) throw new Error("TOLUWALASE_API_KEY is not configured in the bot environment.");
+
+  const searchUrl = new URL(base + "/v1/search");
+  searchUrl.searchParams.set("q", query);
+  searchUrl.searchParams.set("source", "auto");
+  searchUrl.searchParams.set("limit", "8");
+
+  const searchResponse = await fetch(searchUrl, {
+    headers: { accept: "application/json", "x-api-key": apiKey },
+    signal: AbortSignal.timeout(50000)
+  });
+  let searchPayload;
+  try { searchPayload = await searchResponse.json(); }
+  catch { throw new Error("Toluwalase API search returned an unreadable response."); }
+  if (!searchResponse.ok) {
+    const detail = searchPayload?.detail || searchPayload?.message || "Search request failed.";
+    throw new Error("Toluwalase API search: " + String(detail).slice(0, 180));
+  }
+
+  const results = Array.isArray(searchPayload?.results) ? searchPayload.results : [];
+  const selected = results.find(item => typeof item?.url === "string" && /^https:\\/\\//i.test(item.url));
+  if (!selected) throw new Error("Toluwalase API found no downloadable song result.");
+
+  const downloadUrl = new URL(base + "/v1/download");
+  downloadUrl.searchParams.set("url", selected.url);
+  downloadUrl.searchParams.set("format", "mp3");
+  const response = await fetch(downloadUrl, {
+    headers: { accept: "audio/mpeg,application/octet-stream", "x-api-key": apiKey },
+    signal: AbortSignal.timeout(200000)
+  });
+  if (!response.ok) {
+    let detail = "Download request failed with HTTP " + response.status + ".";
+    try {
+      const payload = await response.json();
+      detail = payload?.detail || payload?.message || detail;
+    } catch {}
+    throw new Error("Toluwalase API: " + String(detail).slice(0, 200));
+  }
+
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (!bytes.length) throw new Error("Toluwalase API returned an empty audio file.");
+  if (bytes.length > 64 * 1024 * 1024) throw new Error("The song exceeds the bot's 64 MB WhatsApp limit.");
+  const isMp3 = bytes.toString("ascii", 0, 3) === "ID3" ||
+    (bytes.length > 1 && bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0);
+  if (!isMp3) throw new Error("Toluwalase API response was not a valid MP3 file.");
+
+  const title = String(selected.title || query).replace(/[\\r\\n*_~]/g, " ").slice(0, 140);
+  return {
+    title,
+    media: { buffer: bytes, mimetype: "audio/mpeg", extension: "mp3", kind: "audio" },
+    source: searchPayload.source || selected.source || "Toluwalase API"
+  };
+}
+
 async function runSong(ctx) {
   const query = String(ctx.args || "").trim();
   if (!query) throw new Error("Usage: " + ctx.config.prefix + ctx.commandName + " song title or artist");
   if (query.length > 180) throw new Error("Keep the song search under 180 characters.");
   await ctx.reply("🎵 Searching available music providers for your song...");
   const failures = [];
+  try {
+    const result = await downloadSongFromToluwalaseApi(query);
+    await ctx.reply("⬇️ Found *" + result.title + "* on " + result.source + ". Sending the audio...");
+    await sendDownloadedMedia(ctx, "", result.title, {
+      isAudio: true, type: "audio/mpeg", extension: "mp3"
+    }, "audio", result.media);
+    return;
+  } catch (error) {
+    failures.push("Toluwalase API: " + String(error?.message || error).slice(0, 150));
+  }
+
   for (const [provider, downloader] of [
     ["Apple Music", downloadFromAppleMusic],
     ["OmegaTech Play", downloadFromYouTubeMusic],
