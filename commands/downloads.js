@@ -333,6 +333,61 @@ async function downloadWithToluwalaseApi(input, format, fallbackTitle = "") {
   };
 }
 
+
+async function downloadSongFromToluwalaseApi(query) {
+  const base = String(process.env.TOLUWALASE_API_URL || "https://toluwalase-api.onrender.com").trim().replace(/\\/+$/, "");
+  const apiKey = String(process.env.TOLUWALASE_API_KEY || "").trim();
+  if (!apiKey) throw new Error("TOLUWALASE_API_KEY is not configured in the bot environment.");
+
+  const url = new URL(base + "/v1/song");
+  url.searchParams.set("q", query);
+  let response;
+  try {
+    response = await fetch(url, {
+      headers: { accept: "audio/mpeg,application/octet-stream", "x-api-key": apiKey },
+      signal: AbortSignal.timeout(210000)
+    });
+  } catch (error) {
+    if (error?.name === "TimeoutError" || error?.name === "AbortError") {
+      throw new Error("Toluwalase song search timed out.");
+    }
+    throw new Error("Could not connect to Toluwalase song search.");
+  }
+
+  if (!response.ok) {
+    let detail = "HTTP " + response.status;
+    try {
+      const payload = await response.json();
+      detail = payload?.detail || payload?.message || detail;
+    } catch {}
+    throw new Error("Toluwalase song search: " + String(detail).slice(0, 220));
+  }
+
+  const declaredLength = Number(response.headers.get("content-length") || 0);
+  if (declaredLength > 64 * 1024 * 1024) {
+    throw new Error("The song is larger than the bot's 64 MB WhatsApp limit.");
+  }
+  const bytes = Buffer.from(await response.arrayBuffer());
+  if (!bytes.length || bytes.length > 64 * 1024 * 1024) {
+    throw new Error("Toluwalase song search returned an empty or oversized audio file.");
+  }
+
+  const isMp3 = bytes.toString("ascii", 0, 3) === "ID3" ||
+    (bytes.length > 1 && bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0);
+  if (!isMp3) {
+    throw new Error("Toluwalase song search did not return a valid MP3 file.");
+  }
+
+  const title = String(response.headers.get("x-media-title") || query)
+    .replace(/[\\r\\n*_~]/g, " ").slice(0, 140);
+  const source = String(response.headers.get("x-media-source") || "SoundCloud via Toluwalase API");
+  return {
+    title,
+    source,
+    media: { buffer: bytes, mimetype: "audio/mpeg", extension: "mp3", kind: "audio" }
+  };
+}
+
 function findSpotifyTrack(payload) {
   const queue = [payload];
   const seen = new Set();
@@ -821,7 +876,7 @@ async function runSong(ctx) {
   await ctx.reply("🎵 Searching for your audio with Toluwalase API first...");
   const failures = [];
   try {
-    const result = await downloadWithToluwalaseApi(query, "mp3");
+    const result = await downloadSongFromToluwalaseApi(query);
     await ctx.reply("⬇️ Found *" + result.title + "* on " + result.source + ". Sending the audio...");
     await sendDownloadedMedia(ctx, "", result.title, {
       isAudio: true, type: "audio/mpeg", extension: "mp3"
