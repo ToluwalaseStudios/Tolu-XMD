@@ -812,8 +812,6 @@ async function runYouTubeSearchMedia(ctx, kind) {
   }
 }
 
-async function runYouTubeSearchVideo(ctx) { return runYouTubeSearchMedia(ctx, "video"); }
-async function runYouTubeSearchAudio(ctx) { return runYouTubeSearchMedia(ctx, "audio"); }
 
 
 async function runSong(ctx) {
