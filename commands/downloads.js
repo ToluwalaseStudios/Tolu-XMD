@@ -656,6 +656,37 @@ async function runYouTubeSearchAudio(ctx) {
 }
 
 
+function findAppleMusicFullAudioUrl(payload) {
+  const queue = [{ value: payload, path: [] }];
+  const seen = new Set();
+  const candidates = [];
+  while (queue.length) {
+    const { value, path } = queue.shift();
+    if (!value || typeof value !== "object" || seen.has(value)) continue;
+    seen.add(value);
+    if (Array.isArray(value)) {
+      for (const child of value) queue.push({ value: child, path });
+      continue;
+    }
+    for (const [key, child] of Object.entries(value)) {
+      const keyPath = [...path, key].join(".").toLowerCase();
+      if (typeof child === "string" && /^https:\/\//i.test(child)) {
+        if (/preview|sample|30.?sec|snippet|clip/i.test(keyPath)) continue;
+        if (!/audio|mp3|m4a|stream|download|media|file|source|url/i.test(keyPath)) continue;
+        const url = safeMediaUrl(child, "Apple Music full-track audio");
+        if (!url) continue;
+        const score = (/download|full.?track|stream/i.test(keyPath) ? 0 : 2) +
+          (/preview|sample/i.test(url) ? 100 : 0);
+        candidates.push({ url, score });
+      } else if (child && typeof child === "object") {
+        queue.push({ value: child, path: [...path, key] });
+      }
+    }
+  }
+  candidates.sort((a, b) => a.score - b.score);
+  return candidates[0]?.url || "";
+}
+
 async function downloadFromAppleMusic(query) {
   const catalog = await requestExternalJson("https://itunes.apple.com/search", { term: query, entity: "song", limit: 10, country: "ng" }, 45000);
   const tracks = Array.isArray(catalog?.results) ? catalog.results : [];
@@ -665,8 +696,10 @@ async function downloadFromAppleMusic(query) {
   const trackUrl = safeMediaUrl(track.trackViewUrl, "Apple Music track page");
   if (!trackUrl) throw new Error("Apple Music search did not return a valid track page.");
   const payload = await requestExternalJson("https://api.omegatech.app/api/Search/Applemusic", { action: "download", query, url: trackUrl }, 90000);
-  const audioUrl = findAudioDownloadUrl(payload);
-  if (!audioUrl) throw new Error("Apple Music provider returned no audio download URL.");
+  // Apple Music catalog responses can expose a short preview alongside the
+  // provider's full-track download. Never select a preview/sample URL.
+  const audioUrl = findAppleMusicFullAudioUrl(payload);
+  if (!audioUrl) throw new Error("Apple Music provider returned no full-track download URL (preview links are rejected).");
   const data = responseData(payload);
   return { audioUrl, title: [data.title || track.trackName || query, data.artist || track.artistName || ""].filter(Boolean).join(" - ") };
 }
