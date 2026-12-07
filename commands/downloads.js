@@ -671,7 +671,7 @@ async function downloadFromCeenaija(query) {
 
 async function downloadSongFromToluwalaseApi(query) {
   const base = String(process.env.TOLUWALASE_API_URL || "https://toluwalase-api.onrender.com")
-    .trim().replace(/\\/+$/, "");
+    .trim().replace(/\/+$/, "");
   const apiKey = String(process.env.TOLUWALASE_API_KEY || "").trim();
   if (!apiKey) throw new Error("TOLUWALASE_API_KEY is not configured in the bot environment.");
 
@@ -693,7 +693,7 @@ async function downloadSongFromToluwalaseApi(query) {
   }
 
   const results = Array.isArray(searchPayload?.results) ? searchPayload.results : [];
-  const selected = results.find(item => typeof item?.url === "string" && /^https:\\/\\//i.test(item.url));
+  const selected = results.find(item => typeof item?.url === "string" && /^https:\/\//i.test(item.url));
   if (!selected) throw new Error("Toluwalase API found no downloadable song result.");
 
   const downloadUrl = new URL(base + "/v1/download");
@@ -719,7 +719,7 @@ async function downloadSongFromToluwalaseApi(query) {
     (bytes.length > 1 && bytes[0] === 0xff && (bytes[1] & 0xe0) === 0xe0);
   if (!isMp3) throw new Error("Toluwalase API response was not a valid MP3 file.");
 
-  const title = String(selected.title || query).replace(/[\\r\\n*_~]/g, " ").slice(0, 140);
+  const title = String(selected.title || query).replace(/[\r\n*_~]/g, " ").slice(0, 140);
   return {
     title,
     media: { buffer: bytes, mimetype: "audio/mpeg", extension: "mp3", kind: "audio" },
