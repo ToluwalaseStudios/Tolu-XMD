@@ -68,7 +68,7 @@ async function runPone(ctx) {
 
 async function runReact(ctx) {
   const usage = "Usage: " + ctx.config.prefix + "react <whatsapp_channel_message_url> <count> <emoji> [emoji ...]";
-  const parts = String(ctx.args || "").trim().split(/\\s+/).filter(Boolean);
+  const parts = String(ctx.args || "").trim().split(/\s+/).filter(Boolean);
   const urlValue = parts.shift() || "";
   const countValue = parts.shift() || "";
 
@@ -77,7 +77,7 @@ async function runReact(ctx) {
     const parsed = new URL(urlValue);
     if (parsed.protocol !== "https:" ||
         !["whatsapp.com", "www.whatsapp.com"].includes(parsed.hostname.toLowerCase()) ||
-        !/^\\/channel\\/[^/]+\\/[^/]+\\/?$/.test(parsed.pathname) ||
+        !/^\/channel\/[^/]+\/[^/]+\/?$/.test(parsed.pathname) ||
         parsed.search || parsed.hash || parsed.username || parsed.password) {
       await ctx.reply(usage);
       return;
@@ -90,9 +90,9 @@ async function runReact(ctx) {
 
   const count = Number(countValue);
   const emojis = parts;
-  if (!/^\\d+$/.test(countValue) || !Number.isSafeInteger(count) || count < 1 || count > 1000 ||
+  if (!/^\d+$/.test(countValue) || !Number.isSafeInteger(count) || count < 1 || count > 1000 ||
       !emojis.length || emojis.some(emoji => emoji.includes(","))) {
-    await ctx.reply(usage + "\\nCount must be between 1 and 1000.");
+    await ctx.reply(usage + "\nCount must be between 1 and 1000.");
     return;
   }
 
