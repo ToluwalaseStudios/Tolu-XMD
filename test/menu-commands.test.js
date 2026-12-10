@@ -51,7 +51,13 @@ test("menu contains each configured section in order and omits command descripti
   assert.ok(menu.includes(config.prefix + "menu"));
   assert.ok(menu.includes(config.prefix + "mode"));
   assert.ok(menu.includes(config.prefix + "react"));
-  assert.equal(commands.find(command => command.name === "react").description, "React to a WhatsApp Channel message");
+  const reactCommand = commands.find(command => command.name === "react");
+  assert.equal(reactCommand.description, "React to a WhatsApp Channel message");
+  assert.equal(reactCommand.category, "Channel Tools");
+  const channelSection = menu.slice(menu.indexOf("📡 CHANNEL TOOLS"), menu.indexOf("🎮 FUN GAMES"));
+  assert.ok(channelSection.includes(config.prefix + "react"));
+  const funSection = menu.slice(menu.indexOf("🎮 FUN GAMES"), menu.indexOf("🖼 CANVAS TOOLS"));
+  assert.equal(funSection.includes(config.prefix + "react"), false);
   assert.ok(menu.includes(config.prefix + "fetch"));
   assert.ok(menu.includes(config.prefix + "txt2video"));
   for (const name of ["song", "play", "ytaudio", "ytvideo", "soundsticker", "soundaudio", "setname", "setbio"]) {
