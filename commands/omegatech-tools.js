@@ -106,11 +106,12 @@ async function runReact(ctx) {
         headers: { accept: "application/json" },
         signal: AbortSignal.timeout(20000)
       });
+      const responseText = await response.text();
       let payload;
       try {
-        payload = await response.json();
+        payload = JSON.parse(responseText);
       } catch (error) {
-        ctx.logger?.error?.({ err: error, status: response.status, emoji }, "OmegaTech channel reaction returned invalid JSON");
+        ctx.logger?.error?.({ err: error, status: response.status, response: responseText, emoji }, "OmegaTech channel reaction returned invalid JSON");
         results.push({ emoji, success: false });
         continue;
       }
