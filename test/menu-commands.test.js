@@ -13,7 +13,7 @@ test("selected commands load without collisions and excluded modules stay inacti
 
   for (const name of [
     "menu", "help", "ping", "alive", "owner", "support", "time", "date",
-    "version", "jid", "whoami", "calc", "poll", "coinflip", "dice",
+    "version", "jid", "whoami", "calc", "react", "poll", "coinflip", "dice",
     "8ball", "choose", "trivia", "triviaarena", "riddle", "activity", "vv", "vv2",
     "play", "song", "ytaudio", "ytvideo", "soundsticker", "soundaudio",
     "mode", "setprefix", "setname", "setbio", "upload", "claude", "deepai", "chatgpt", "gemini", "buildapp", "wormgpt", "moviebox", "txt2video", "fetch", "clideo", "gemtts", "woman1", "woman2", "woman3", "man1", "man2", "man3", "captts"
@@ -50,6 +50,8 @@ test("menu contains each configured section in order and omits command descripti
   ));
   assert.ok(menu.includes(config.prefix + "menu"));
   assert.ok(menu.includes(config.prefix + "mode"));
+  assert.ok(menu.includes(config.prefix + "react"));
+  assert.equal(lookup.get("react").description, "React to a WhatsApp Channel message");
   assert.ok(menu.includes(config.prefix + "fetch"));
   assert.ok(menu.includes(config.prefix + "txt2video"));
   for (const name of ["song", "play", "ytaudio", "ytvideo", "soundsticker", "soundaudio", "setname", "setbio"]) {
