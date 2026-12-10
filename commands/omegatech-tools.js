@@ -68,7 +68,7 @@ async function runPone(ctx) {
 
 async function runReact(ctx) {
   const usage = "Usage: " + ctx.config.prefix + "react <whatsapp_channel_message_url> <emoji> [emoji ...] (maximum 10 unique emojis)";
-  const parts = String(ctx.args || "").trim().split(/\\s+/).filter(Boolean);
+  const parts = String(ctx.args || "").trim().split(/\s+/).filter(Boolean);
   const urlValue = parts.shift() || "";
 
   let messageUrl;
@@ -76,7 +76,7 @@ async function runReact(ctx) {
     const parsed = new URL(urlValue);
     if (parsed.protocol !== "https:" ||
         !["whatsapp.com", "www.whatsapp.com"].includes(parsed.hostname.toLowerCase()) ||
-        !/^\\/channel\\/[^/]+\\/[^/]+\\/?$/.test(parsed.pathname) ||
+        !/^\/channel\/[^/]+\/[^/]+\/?$/.test(parsed.pathname) ||
         parsed.search || parsed.hash || parsed.username || parsed.password) {
       await ctx.reply(usage);
       return;
