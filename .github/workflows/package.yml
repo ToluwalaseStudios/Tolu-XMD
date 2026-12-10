@@ -1,0 +1,44 @@
+name: Validate and package Toluwalase XMD
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  test-and-package:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Check out source
+        uses: actions/checkout@v4
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: npm
+
+      - name: Install dependencies
+        run: npm ci
+
+      - name: Run syntax and test suites
+        run: |
+          npm run check
+          npm test
+
+      - name: Create clean deployment ZIP
+        run: |
+          zip -r Tolu-XMD-KataBump.zip . \
+            -x ".git/*" "node_modules/*" ".env" ".env.*" \
+               "auth_info_baileys/*" "logs/*" "*.log"
+
+      - name: Upload deployment ZIP
+        uses: actions/upload-artifact@v4
+        with:
+          name: Tolu-XMD-KataBump
+          path: Tolu-XMD-KataBump.zip
+          if-no-files-found: error
+          retention-days: 14
