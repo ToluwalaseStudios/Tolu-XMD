@@ -109,10 +109,14 @@ export async function runReact(ctx) {
     return { ok: false, reason: "invalid_emojis" };
   }
 
-  const requestUrl = new URL(API + "/tools/react-channel");
+  // Keep the known OmegaTech channel-reaction route. Its documented
+  // parameter is singular "emoji" (comma-separated values are accepted).
+  // Quantity modes remain rejected because this API does not document a
+  // reliable exact-count control.
+  const requestUrl = new URL(API + "/Fun/Rch");
   requestUrl.searchParams.set("action", "react");
   requestUrl.searchParams.set("url", messageUrl);
-  requestUrl.searchParams.set("emojis", emojis.join(","));
+  requestUrl.searchParams.set("emoji", emojis.join(","));
 
   try {
     const response = await fetch(requestUrl, {
