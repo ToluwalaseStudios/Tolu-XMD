@@ -141,7 +141,7 @@ export default [
   {
     name: "react",
     aliases: [],
-    category: "Fun Games",
+    category: "Channel Tools",
     description: "React to a WhatsApp Channel message",
     run: runReact
   },
