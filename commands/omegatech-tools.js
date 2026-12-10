@@ -67,7 +67,7 @@ async function runPone(ctx) {
 }
 
 async function runReact(ctx) {
-  const usage = "Usage: " + ctx.config.prefix + "react <whatsapp_channel_message_url> <emoji> [emoji ...] (maximum 10 unique emojis)";
+  const usage = "Usage: " + ctx.config.prefix + "react <whatsapp_channel_message_url> <emoji> [emoji ...] (OmegaTech supports up to 5 emojis per request)";
   const parts = String(ctx.args || "").trim().split(/\s+/).filter(Boolean);
   const urlValue = parts.shift() || "";
 
@@ -87,64 +87,48 @@ async function runReact(ctx) {
     return;
   }
 
-  const emojis = [...new Set(parts)];
-  if (!emojis.length || emojis.length > 10) {
+  const emojis = parts;
+  if (!emojis.length || emojis.length > 5 || emojis.some(emoji => emoji.includes(","))) {
     await ctx.reply(usage);
     return;
   }
 
-  const results = [];
-  for (const emoji of emojis) {
-    const requestUrl = new URL("https://api.omegatech.app/api/Fun/Rch");
-    requestUrl.searchParams.set("action", "react");
-    requestUrl.searchParams.set("url", messageUrl);
-    requestUrl.searchParams.set("emoji", emoji);
+  const requestUrl = new URL(API + "/Fun/Rch");
+  requestUrl.searchParams.set("action", "react");
+  requestUrl.searchParams.set("url", messageUrl);
+  requestUrl.searchParams.set("emoji", emojis.join(","));
 
+  try {
+    const response = await fetch(requestUrl, {
+      method: "GET",
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(20000)
+    });
+    const responseText = await response.text();
+    let payload;
     try {
-      const response = await fetch(requestUrl, {
-        method: "GET",
-        headers: { accept: "application/json" },
-        signal: AbortSignal.timeout(20000)
-      });
-      const responseText = await response.text();
-      let payload;
-      try {
-        payload = JSON.parse(responseText);
-      } catch (error) {
-        ctx.logger?.error?.({ err: error, status: response.status, response: responseText, emoji }, "OmegaTech channel reaction returned invalid JSON");
-        results.push({ emoji, success: false });
-        continue;
-      }
-
-      const success = response.status === 200 &&
-        payload?.success === true &&
-        payload?.data?.delivered !== false;
-      if (!success) {
-        ctx.logger?.error?.({ status: response.status, response: payload, emoji }, "OmegaTech channel reaction failed");
-      } else {
-        ctx.logger?.info?.({ status: response.status, response: payload, emoji }, "OmegaTech channel reaction delivered");
-      }
-      results.push({ emoji, success });
+      payload = JSON.parse(responseText);
     } catch (error) {
-      ctx.logger?.error?.({ err: error, emoji }, "OmegaTech channel reaction request errored");
-      results.push({ emoji, success: false });
+      ctx.logger?.error?.({ err: error, status: response.status, response: responseText, emojis }, "OmegaTech channel reaction returned invalid JSON");
+      await ctx.reply("OmegaTech returned an unreadable response. Please try again.");
+      return;
     }
-  }
 
-  const succeeded = results.filter(item => item.success);
-  const failed = results.filter(item => !item.success);
-  if (!failed.length) {
-    await ctx.reply("Reactions sent: " + succeeded.map(item => item.emoji).join(" ") +
-      " (" + succeeded.length + "/" + results.length + ")");
-    return;
+    const success = response.status === 200 &&
+      payload?.success === true &&
+      payload?.data?.delivered !== false;
+    if (!success) {
+      ctx.logger?.error?.({ status: response.status, response: payload, emojis }, "OmegaTech channel reaction failed");
+      await ctx.reply(String(payload?.message || payload?.error || "Reaction failed. Check the channel URL and emojis, then try again.").slice(0, 250));
+      return;
+    }
+
+    ctx.logger?.info?.({ status: response.status, response: payload, emojis }, "OmegaTech channel reactions delivered");
+    await ctx.reply("Reaction request sent to OmegaTech: " + emojis.join(" ") + " (" + emojis.length + " emoji" + (emojis.length === 1 ? "" : "s") + ").");
+  } catch (error) {
+    ctx.logger?.error?.({ err: error, emojis }, "OmegaTech channel reaction request errored");
+    await ctx.reply("Could not reach OmegaTech. Please try again later.");
   }
-  if (!succeeded.length) {
-    await ctx.reply("Reaction failed. Check the channel URL and emojis, then try again.");
-    return;
-  }
-  await ctx.reply("Reactions sent: " + succeeded.length + "/" + results.length +
-    " ✅  " + succeeded.map(item => item.emoji).join(" ") +
-    "  ❌ " + failed.map(item => item.emoji).join(" "));
 }
 
 export default [
