@@ -11,7 +11,7 @@ export default Object.freeze({
     { key: "Channel Tools", title: "📡 CHANNEL TOOLS", commandNames: ["react"] },
     { key: "Fun Games", title: "🎮 FUN GAMES", commandNames: ["calc", "poll", "coinflip", "dice", "8ball", "choose", "trivia", "riddle", "activity"] },
     { key: "Canvas Tools", title: "🖼 CANVAS TOOLS", commandNames: ["wndwqute", "canvasquote"] },
-    { key: "Media Tools", title: "🛠 MEDIA TOOLS", commandNames: ["vv", "vv2", "vvreact", "lyrics"] },
+    { key: "Media Tools", title: "🛠 MEDIA TOOLS", commandNames: ["vv", "vv2", "vvreact", "soundsticker", "soundaudio", "lyrics"] },
     { key: "Chat Privacy", title: "🔒 CHAT PRIVACY", commandNames: ["antidelete", "privacy"] },
     { key: "Status Tools", title: "📱 STATUS TOOLS", commandNames: ["gcstatusdm", "gcstatus", "autostatus", "statusreact", "statusreactmode", "statusreactkeys", "statusdraft", "statusideas"] },
     { key: "Owner Tools", title: "👑 OWNER TOOLS", commandNames: ["setprefix", "mode", "runtime", "setname", "setbio", "brainstorm"] }
