@@ -66,7 +66,94 @@ async function runPone(ctx) {
   await ctx.reply(withPoweredFooter(unicodeBox("☁️ FILE UPLOADER", lines.join("\n"), { footer: false }), 2500));
 }
 
+async function runReact(ctx) {
+  const usage = "Usage: " + ctx.config.prefix + "react <whatsapp_channel_message_url> <emoji> [emoji ...] (maximum 10 unique emojis)";
+  const parts = String(ctx.args || "").trim().split(/\\s+/).filter(Boolean);
+  const urlValue = parts.shift() || "";
+
+  let messageUrl;
+  try {
+    const parsed = new URL(urlValue);
+    if (parsed.protocol !== "https:" ||
+        !["whatsapp.com", "www.whatsapp.com"].includes(parsed.hostname.toLowerCase()) ||
+        !/^\\/channel\\/[^/]+\\/[^/]+\\/?$/.test(parsed.pathname) ||
+        parsed.search || parsed.hash || parsed.username || parsed.password) {
+      await ctx.reply(usage);
+      return;
+    }
+    messageUrl = parsed.toString();
+  } catch {
+    await ctx.reply(usage);
+    return;
+  }
+
+  const emojis = [...new Set(parts)];
+  if (!emojis.length || emojis.length > 10) {
+    await ctx.reply(usage);
+    return;
+  }
+
+  const results = [];
+  for (const emoji of emojis) {
+    const requestUrl = new URL("https://api.omegatech.app/api/Fun/Rch");
+    requestUrl.searchParams.set("action", "react");
+    requestUrl.searchParams.set("url", messageUrl);
+    requestUrl.searchParams.set("emoji", emoji);
+
+    try {
+      const response = await fetch(requestUrl, {
+        method: "GET",
+        headers: { accept: "application/json" },
+        signal: AbortSignal.timeout(20000)
+      });
+      let payload;
+      try {
+        payload = await response.json();
+      } catch (error) {
+        ctx.logger?.error?.({ err: error, status: response.status, emoji }, "OmegaTech channel reaction returned invalid JSON");
+        results.push({ emoji, success: false });
+        continue;
+      }
+
+      const success = response.status === 200 &&
+        payload?.success === true &&
+        payload?.data?.delivered !== false;
+      if (!success) {
+        ctx.logger?.error?.({ status: response.status, response: payload, emoji }, "OmegaTech channel reaction failed");
+      } else {
+        ctx.logger?.info?.({ status: response.status, response: payload, emoji }, "OmegaTech channel reaction delivered");
+      }
+      results.push({ emoji, success });
+    } catch (error) {
+      ctx.logger?.error?.({ err: error, emoji }, "OmegaTech channel reaction request errored");
+      results.push({ emoji, success: false });
+    }
+  }
+
+  const succeeded = results.filter(item => item.success);
+  const failed = results.filter(item => !item.success);
+  if (!failed.length) {
+    await ctx.reply("Reactions sent: " + succeeded.map(item => item.emoji).join(" ") +
+      " (" + succeeded.length + "/" + results.length + ")");
+    return;
+  }
+  if (!succeeded.length) {
+    await ctx.reply("Reaction failed. Check the channel URL and emojis, then try again.");
+    return;
+  }
+  await ctx.reply("Reactions sent: " + succeeded.length + "/" + results.length +
+    " ✅  " + succeeded.map(item => item.emoji).join(" ") +
+    "  ❌ " + failed.map(item => item.emoji).join(" "));
+}
+
 export default [
+  {
+    name: "react",
+    aliases: [],
+    category: "Fun Games",
+    description: "React to a WhatsApp Channel message",
+    run: runReact
+  },
   {
     name: "upload",
     aliases: ["uploadfile"],
