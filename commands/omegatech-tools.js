@@ -67,10 +67,12 @@ async function runPone(ctx) {
 }
 
 export async function runReact(ctx) {
-  const usage = "Usage: " + ctx.config.prefix + "react <whatsapp_channel_message_url> <count> <emoji> [emoji ...]";
+  const usage = "Usage: " + ctx.config.prefix +
+    "react <whatsapp_channel_message_url> <count|default|all> <emoji> [emoji ...]";
   const parts = String(ctx.args || "").trim().split(/\s+/).filter(Boolean);
   const urlValue = parts.shift() || "";
-  const countValue = parts.shift() || "";
+  const modeValue = String(parts.shift() || "").toLowerCase();
+  const emojis = parts;
 
   let messageUrl;
   try {
@@ -88,28 +90,69 @@ export async function runReact(ctx) {
     return { ok: false, reason: "invalid_url" };
   }
 
-  const count = Number(countValue);
-  const emojis = parts;
-  if (!/^\d+$/.test(countValue) || !Number.isSafeInteger(count) || count < 1 || count > 1000 ||
+  const defaultMode = modeValue === "default" || modeValue === "all";
+  const count = defaultMode ? null : Number(modeValue);
+  if ((!defaultMode && (!/^\d+$/.test(modeValue) || !Number.isSafeInteger(count) || count < 1 || count > 1000)) ||
       !emojis.length || emojis.length > 5 || emojis.some(emoji => emoji.includes(","))) {
-    await ctx.reply(usage + "\nCount must be between 1 and 1000; provide 1–5 emojis.");
+    await ctx.reply(usage + "\nUse a count from 1 to 1000, or use default/all. Maximum 5 emojis.");
     return { ok: false, reason: "invalid_arguments" };
   }
 
-  // OmegaTech's published /Fun/Rch contract accepts action, url, and emoji
-  // only. It does not document a count/quantity parameter. Its multi-key VIP
-  // implementation can fan out across a large key pool. The previous code
-  // sent an undocumented count field and trusted it, which allowed an
-  // uncontrolled batch. Fail closed until a count-enforcing API is verified.
-  // Repeating this endpoint would multiply the risk, not enforce a count.
-  ctx.logger?.warn?.({ url: messageUrl, requestedCount: count, emojis },
-    "Channel reaction stopped: configured API has no documented count control");
-  await ctx.reply(
-    "🛑 Reaction not sent. The current OmegaTech channel-reaction endpoint does not document or enforce a reaction count. " +
-    "I have blocked the request to prevent another uncontrolled batch. Your requested count was " + count + ". " +
-    "A count-capable endpoint must be connected before this command can safely send reactions."
-  );
-  return { ok: false, reason: "count_not_supported", requestedCount: count };
+  const requestUrl = new URL(API + "/Fun/Rch");
+  requestUrl.searchParams.set("action", "react");
+  requestUrl.searchParams.set("url", messageUrl);
+  if (!defaultMode) requestUrl.searchParams.set("count", String(count));
+  requestUrl.searchParams.set("emoji", emojis.join(","));
+
+  try {
+    const response = await fetch(requestUrl, {
+      method: "GET",
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(30000)
+    });
+    const responseText = await response.text();
+    let payload;
+    try {
+      payload = JSON.parse(responseText);
+    } catch (error) {
+      ctx.logger?.error?.({ err: error, status: response.status, response: responseText, mode: modeValue, emojis },
+        "OmegaTech channel reaction returned invalid JSON");
+      await ctx.reply("OmegaTech returned an unreadable response. Please try again.");
+      return { ok: false, reason: "invalid_response" };
+    }
+
+    const success = response.status === 200 &&
+      payload?.success === true &&
+      payload?.data?.delivered !== false;
+    if (!success) {
+      ctx.logger?.error?.({ status: response.status, response: payload, mode: modeValue, emojis },
+        "OmegaTech channel reaction failed");
+      await ctx.reply(String(payload?.message || payload?.error ||
+        "Reaction failed. Check the channel URL and emojis, then try again.").slice(0, 250));
+      return { ok: false, reason: "api_failed" };
+    }
+
+    const actualCount = Number(payload?.data?.count);
+    ctx.logger?.info?.({ status: response.status, response: payload,
+      requestedCount: defaultMode ? "provider-default" : count, emojis },
+    "OmegaTech channel reactions delivered");
+
+    const countNote = Number.isFinite(actualCount) && actualCount >= 0
+      ? " OmegaTech reports " + actualCount.toLocaleString("en-US") + " reactions."
+      : defaultMode
+        ? " OmegaTech used its default reaction behaviour."
+        : " Requested count: " + count + ".";
+    const limitation = !defaultMode && Number.isFinite(actualCount) && actualCount !== count
+      ? " Note: the provider did not honour the requested count; its reported total differs."
+      : "";
+    await ctx.reply("✅ Reaction request sent: " + emojis.join(" ") + "." + countNote + limitation);
+    return { ok: true, requestedCount: defaultMode ? "default" : count,
+      actualCount: Number.isFinite(actualCount) ? actualCount : null };
+  } catch (error) {
+    ctx.logger?.error?.({ err: error, mode: modeValue, emojis }, "OmegaTech channel reaction request errored");
+    await ctx.reply("Could not reach OmegaTech. Please try again later.");
+    return { ok: false, reason: "network_error" };
+  }
 }
 
 export default [
