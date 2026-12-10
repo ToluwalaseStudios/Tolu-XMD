@@ -56,6 +56,12 @@ test("menu contains each configured section in order and omits command descripti
   assert.equal(reactCommand.category, "Channel Tools");
   const channelSection = menu.slice(menu.indexOf("📡 CHANNEL TOOLS"), menu.indexOf("🎮 FUN GAMES"));
   assert.ok(channelSection.includes(config.prefix + "react"));
+  const mediaSection = menu.slice(menu.indexOf("🛠 MEDIA TOOLS"), menu.indexOf("🔒 CHAT PRIVACY"));
+  for (const name of ["soundsticker", "soundaudio"]) {
+    assert.ok(mediaSection.includes(config.prefix + name), "Media Tools section is missing !" + name);
+  }
+  assert.equal(menu.includes("MEDIA & TOOLS COMMANDS"), false,
+    "sound sticker commands must not create a separate fallback section");
   const funSection = menu.slice(menu.indexOf("🎮 FUN GAMES"), menu.indexOf("🖼 CANVAS TOOLS"));
   assert.equal(funSection.includes(config.prefix + "react"), false);
   assert.ok(menu.includes(config.prefix + "fetch"));
