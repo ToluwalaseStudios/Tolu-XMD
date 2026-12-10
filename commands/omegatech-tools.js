@@ -67,12 +67,12 @@ async function runPone(ctx) {
 }
 
 export async function runReact(ctx) {
-  const usage = "Usage: " + ctx.config.prefix +
-    "react <whatsapp_channel_message_url> <count|default|all> <emoji> [emoji ...]";
+  const prefix = ctx.config.prefix;
+  const usage = "Usage: " + prefix + "react <whatsapp_channel_message_url> <emoji> [emoji ...]";
   const parts = String(ctx.args || "").trim().split(/\s+/).filter(Boolean);
   const urlValue = parts.shift() || "";
-  const modeValue = String(parts.shift() || "").toLowerCase();
-  const emojis = parts;
+  const firstArg = parts.shift() || "";
+  const remaining = parts;
 
   let messageUrl;
   try {
@@ -90,19 +90,29 @@ export async function runReact(ctx) {
     return { ok: false, reason: "invalid_url" };
   }
 
-  const defaultMode = modeValue === "default" || modeValue === "all";
-  const count = defaultMode ? null : Number(modeValue);
-  if ((!defaultMode && (!/^\d+$/.test(modeValue) || !Number.isSafeInteger(count) || count < 1 || count > 1000)) ||
-      !emojis.length || emojis.length > 5 || emojis.some(emoji => emoji.includes(","))) {
-    await ctx.reply(usage + "\nUse a count from 1 to 1000, or use default/all. Maximum 5 emojis.");
-    return { ok: false, reason: "invalid_arguments" };
+  // The documented OmegaTech reaction endpoints do not expose a quantity
+  // parameter. Reject numeric/default/all modes instead of silently ignoring
+  // the requested quantity or claiming that it was honoured.
+  const mode = firstArg.toLowerCase();
+  if (/^\d+$/.test(firstArg) || mode === "default" || mode === "all") {
+    await ctx.reply(
+      "⚠️ Reaction not sent. OmegaTech's documented reaction endpoints do not support an exact quantity or a default/all quantity setting. " +
+      "I won't send an uncontrolled batch or pretend the requested count was applied. " +
+      "Use: " + usage
+    );
+    return { ok: false, reason: "quantity_not_supported" };
   }
 
-  const requestUrl = new URL(API + "/Fun/Rch");
+  const emojis = [firstArg, ...remaining].filter(Boolean);
+  if (!emojis.length || emojis.length > 5 || emojis.some(emoji => emoji.includes(",") || /\s/.test(emoji))) {
+    await ctx.reply(usage + "\nProvide 1–5 emoji tokens.");
+    return { ok: false, reason: "invalid_emojis" };
+  }
+
+  const requestUrl = new URL(API + "/tools/react-channel");
   requestUrl.searchParams.set("action", "react");
   requestUrl.searchParams.set("url", messageUrl);
-  if (!defaultMode) requestUrl.searchParams.set("count", String(count));
-  requestUrl.searchParams.set("emoji", emojis.join(","));
+  requestUrl.searchParams.set("emojis", emojis.join(","));
 
   try {
     const response = await fetch(requestUrl, {
@@ -115,42 +125,31 @@ export async function runReact(ctx) {
     try {
       payload = JSON.parse(responseText);
     } catch (error) {
-      ctx.logger?.error?.({ err: error, status: response.status, response: responseText, mode: modeValue, emojis },
-        "OmegaTech channel reaction returned invalid JSON");
-      await ctx.reply("OmegaTech returned an unreadable response. Please try again.");
+      ctx.logger?.error?.({ err: error, status: response.status, response: responseText, emojis },
+        "OmegaTech reaction endpoint returned invalid JSON");
+      await ctx.reply("⚠️ OmegaTech returned an unreadable response. No successful delivery can be confirmed.");
       return { ok: false, reason: "invalid_response" };
     }
 
-    const success = response.status === 200 &&
-      payload?.success === true &&
-      payload?.data?.delivered !== false;
-    if (!success) {
-      ctx.logger?.error?.({ status: response.status, response: payload, mode: modeValue, emojis },
-        "OmegaTech channel reaction failed");
+    const accepted = response.ok && payload?.success === true;
+    if (!accepted) {
+      ctx.logger?.error?.({ status: response.status, response: payload, emojis },
+        "OmegaTech reaction request failed");
       await ctx.reply(String(payload?.message || payload?.error ||
-        "Reaction failed. Check the channel URL and emojis, then try again.").slice(0, 250));
+        "OmegaTech did not accept the reaction request.").slice(0, 250));
       return { ok: false, reason: "api_failed" };
     }
 
-    const actualCount = Number(payload?.data?.count);
-    ctx.logger?.info?.({ status: response.status, response: payload,
-      requestedCount: defaultMode ? "provider-default" : count, emojis },
-    "OmegaTech channel reactions delivered");
-
-    const countNote = Number.isFinite(actualCount) && actualCount >= 0
-      ? " OmegaTech reports " + actualCount.toLocaleString("en-US") + " reactions."
-      : defaultMode
-        ? " OmegaTech used its default reaction behaviour."
-        : " Requested count: " + count + ".";
-    const limitation = !defaultMode && Number.isFinite(actualCount) && actualCount !== count
-      ? " Note: the provider did not honour the requested count; its reported total differs."
-      : "";
-    await ctx.reply("✅ Reaction request sent: " + emojis.join(" ") + "." + countNote + limitation);
-    return { ok: true, requestedCount: defaultMode ? "default" : count,
-      actualCount: Number.isFinite(actualCount) ? actualCount : null };
+    ctx.logger?.info?.({ status: response.status, response: payload, requestedEmojis: emojis },
+      "OmegaTech accepted selected channel reaction request");
+    await ctx.reply(
+      "📨 OmegaTech accepted the reaction request for: " + emojis.join(" ") +
+      ". The API does not provide a verified exact reaction count, so I cannot confirm quantity or final WhatsApp delivery."
+    );
+    return { ok: true, requestedEmojis: emojis, deliveryVerified: false, countVerified: false };
   } catch (error) {
-    ctx.logger?.error?.({ err: error, mode: modeValue, emojis }, "OmegaTech channel reaction request errored");
-    await ctx.reply("Could not reach OmegaTech. Please try again later.");
+    ctx.logger?.error?.({ err: error, emojis }, "OmegaTech reaction request errored");
+    await ctx.reply("Could not reach OmegaTech. No reaction delivery was confirmed.");
     return { ok: false, reason: "network_error" };
   }
 }
