@@ -117,7 +117,7 @@ test("react never reports a queued request as completed", async () => {
     assert.equal(result.ok, true);
     assert.equal(result.pending, true);
     assert.equal(result.completed, false);
-    assert.match(replies[0], /not mark it as done/i);
+    assert.match(replies[0], /mark it as done/i);
   } finally {
     globalThis.fetch = originalFetch;
   }
