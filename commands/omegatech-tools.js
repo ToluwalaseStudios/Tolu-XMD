@@ -164,10 +164,10 @@ export async function runPollVote(ctx) {
     return { ok: false, reason: "invalid_option" };
   }
 
-  const requestUrl = new URL(API + "/Fun/chpoll");
+  const requestUrl = new URL(API + "/tools/wa-tool");
   requestUrl.searchParams.set("action", "vote");
   requestUrl.searchParams.set("url", pollUrl);
-  requestUrl.searchParams.set("message", optionText);
+  requestUrl.searchParams.set("option", optionText);
   try {
     const response = await fetch(requestUrl, {
       method: "GET", headers: { accept: "application/json" }, signal: AbortSignal.timeout(60000)
