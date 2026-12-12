@@ -66,176 +66,138 @@ async function runPone(ctx) {
   await ctx.reply(withPoweredFooter(unicodeBox("☁️ FILE UPLOADER", lines.join("\n"), { footer: false }), 2500));
 }
 
+function channelMessageUrl(value) {
+  const parsed = new URL(value);
+  if (parsed.protocol !== "https:" ||
+      !["whatsapp.com", "www.whatsapp.com"].includes(parsed.hostname.toLowerCase()) ||
+      !/^\/channel\/[^/]+\/[^/]+\/?$/.test(parsed.pathname) ||
+      parsed.search || parsed.hash || parsed.username || parsed.password) {
+    throw new Error("Invalid WhatsApp Channel message link.");
+  }
+  return parsed.toString();
+}
+
+function apiState(payload) {
+  const data = payload?.data || {};
+  return String(data.status || payload?.status || data.state || payload?.state || "").trim().toLowerCase();
+}
+
+function isStillProcessing(payload) {
+  return /accepted|queued|pending|processing|in[_ -]?progress|submitted|started/.test(apiState(payload));
+}
+
 export async function runReact(ctx) {
   const prefix = ctx.config.prefix;
   const usage = "Usage: " + prefix + "react <whatsapp_channel_message_url> <emoji> [emoji ...]";
   const parts = String(ctx.args || "").trim().split(/\s+/).filter(Boolean);
   const urlValue = parts.shift() || "";
-  const firstArg = parts.shift() || "";
-  const remaining = parts;
-
+  const emojis = parts;
   let messageUrl;
-  try {
-    const parsed = new URL(urlValue);
-    if (parsed.protocol !== "https:" ||
-        !["whatsapp.com", "www.whatsapp.com"].includes(parsed.hostname.toLowerCase()) ||
-        !/^\/channel\/[^/]+\/[^/]+\/?$/.test(parsed.pathname) ||
-        parsed.search || parsed.hash || parsed.username || parsed.password) {
-      await ctx.reply(usage);
-      return { ok: false, reason: "invalid_url" };
-    }
-    messageUrl = parsed.toString();
-  } catch {
+  try { messageUrl = channelMessageUrl(urlValue); }
+  catch {
     await ctx.reply(usage);
     return { ok: false, reason: "invalid_url" };
   }
-
-  // The documented OmegaTech reaction endpoints do not expose a quantity
-  // parameter. Reject numeric/default/all modes instead of silently ignoring
-  // the requested quantity or claiming that it was honoured.
-  const mode = firstArg.toLowerCase();
-  if (/^\d+$/.test(firstArg) || mode === "default" || mode === "all") {
-    await ctx.reply(
-      "⚠️ Reaction not sent. OmegaTech's documented reaction endpoints do not support an exact quantity or a default/all quantity setting. " +
-      "I won't send an uncontrolled batch or pretend the requested count was applied. " +
-      "Use: " + usage
-    );
-    return { ok: false, reason: "quantity_not_supported" };
-  }
-
-  const emojis = [firstArg, ...remaining].filter(Boolean);
   if (!emojis.length || emojis.length > 5 || emojis.some(emoji => emoji.includes(",") || /\s/.test(emoji))) {
     await ctx.reply(usage + "\nProvide 1–5 emoji tokens.");
     return { ok: false, reason: "invalid_emojis" };
   }
 
-  // Keep the known OmegaTech channel-reaction route. Its documented
-  // parameter is singular "emoji" (comma-separated values are accepted).
-  // Quantity modes remain rejected because this API does not document a
-  // reliable exact-count control.
-  const requestUrl = new URL(API + "/Fun/Rch");
+  const requestUrl = new URL(API + "/tools/react-channel");
   requestUrl.searchParams.set("action", "react");
   requestUrl.searchParams.set("url", messageUrl);
-  requestUrl.searchParams.set("emoji", emojis.join(","));
-
+  requestUrl.searchParams.set("emojis", emojis.join(","));
   try {
     const response = await fetch(requestUrl, {
-      method: "GET",
-      headers: { accept: "application/json" },
-      signal: AbortSignal.timeout(30000)
+      method: "GET", headers: { accept: "application/json" }, signal: AbortSignal.timeout(60000)
     });
     const responseText = await response.text();
     let payload;
-    try {
-      payload = JSON.parse(responseText);
-    } catch (error) {
-      ctx.logger?.error?.({ err: error, status: response.status, response: responseText, emojis },
-        "OmegaTech reaction endpoint returned invalid JSON");
-      await ctx.reply("⚠️ OmegaTech returned an unreadable response. No successful delivery can be confirmed.");
+    try { payload = JSON.parse(responseText); }
+    catch (error) {
+      ctx.logger?.error?.({ err: error, status: response.status, response: responseText },
+        "OmegaTech channel-reaction endpoint returned invalid JSON");
+      await ctx.reply("⚠️ OmegaTech returned an unreadable response. Reaction completion was not confirmed.");
       return { ok: false, reason: "invalid_response" };
     }
-
-    const accepted = response.ok && payload?.success === true;
-    if (!accepted) {
-      ctx.logger?.error?.({ status: response.status, response: payload, emojis },
-        "OmegaTech reaction request failed");
-      await ctx.reply(String(payload?.message || payload?.error ||
-        "OmegaTech did not accept the reaction request.").slice(0, 250));
+    if (!response.ok || payload?.success !== true || payload?.data?.success === false) {
+      ctx.logger?.error?.({ status: response.status, response: payload, emojis }, "OmegaTech channel-reaction request failed");
+      await ctx.reply(String(payload?.message || payload?.error || "OmegaTech did not complete the reaction request.").slice(0, 250));
       return { ok: false, reason: "api_failed" };
     }
-
-    ctx.logger?.info?.({ status: response.status, response: payload, requestedEmojis: emojis },
-      "OmegaTech accepted selected channel reaction request");
-    await ctx.reply(
-      "📨 OmegaTech accepted the reaction request for: " + emojis.join(" ") +
-      ". The API does not provide a verified exact reaction count, so I cannot confirm quantity or final WhatsApp delivery."
-    );
-    return { ok: true, requestedEmojis: emojis, deliveryVerified: false, countVerified: false };
+    if (isStillProcessing(payload)) {
+      const status = String(payload?.data?.status || payload?.status || "processing");
+      ctx.logger?.info?.({ status: response.status, response: payload, emojis }, "OmegaTech accepted reactions but has not confirmed completion");
+      await ctx.reply("⏳ Reaction request is still " + status + ". OmegaTech has not confirmed completion yet, so I won't mark it as done.");
+      return { ok: true, completed: false, pending: true, requestedEmojis: emojis };
+    }
+    const data = payload?.data || {};
+    const count = Number(data.reacted ?? data.sent ?? data.successCount ?? payload?.reacted);
+    const countLine = Number.isFinite(count) && count >= 0 ? "\n📊 Reactions reported: " + count : "";
+    ctx.logger?.info?.({ status: response.status, response: payload, requestedEmojis: emojis }, "OmegaTech channel reaction request completed");
+    await ctx.reply("✅ REACTION COMPLETED\n🎯 Emoji(s): " + emojis.join(" ") + countLine +
+      "\n📌 OmegaTech returned a successful final response.");
+    return { ok: true, completed: true, requestedEmojis: emojis, response: payload };
   } catch (error) {
-    ctx.logger?.error?.({ err: error, emojis }, "OmegaTech reaction request errored");
-    await ctx.reply("Could not reach OmegaTech. No reaction delivery was confirmed.");
+    ctx.logger?.error?.({ err: error, emojis }, "OmegaTech channel-reaction request errored");
+    await ctx.reply("⚠️ Could not reach OmegaTech. Reaction completion was not confirmed.");
     return { ok: false, reason: "network_error" };
   }
 }
 
-
 export async function runPollVote(ctx) {
   const prefix = ctx.config.prefix;
-  const usage = "Usage: " + prefix + "pollvote <WhatsApp channel poll link> <option number>\nExample: " +
-    prefix + "pollvote https://whatsapp.com/channel/CHANNEL_ID/POST_ID 1";
-  const parts = String(ctx.args || "").trim().split(/\s+/).filter(Boolean);
-  const urlValue = parts.shift() || "";
-  const optionValue = parts.shift() || "";
-
+  const usage = "Usage: " + prefix + "pollvote <WhatsApp channel poll link> <exact poll option text>\n" +
+    "Example: " + prefix + "pollvote https://whatsapp.com/channel/CHANNEL_ID/POST_ID Option text";
+  const raw = String(ctx.args || "").trim();
+  const match = raw.match(/^(https:\/\/\S+)\s+([\s\S]+)$/i);
+  const urlValue = match?.[1] || "";
+  const optionText = String(match?.[2] || "").trim();
   let pollUrl;
-  try {
-    const parsed = new URL(urlValue);
-    if (parsed.protocol !== "https:" ||
-        !["whatsapp.com", "www.whatsapp.com"].includes(parsed.hostname.toLowerCase()) ||
-        !/^\/channel\/[^/]+\/[^/]+\/?$/.test(parsed.pathname) ||
-        parsed.search || parsed.hash || parsed.username || parsed.password) {
-      await ctx.reply(usage);
-      return { ok: false, reason: "invalid_url" };
-    }
-    pollUrl = parsed.toString();
-  } catch {
+  try { pollUrl = channelMessageUrl(urlValue); }
+  catch {
     await ctx.reply(usage);
     return { ok: false, reason: "invalid_url" };
   }
-
-  // The supplied OmegaTech vote endpoint documents one option index, not a vote count.
-  if (!/^\d{1,2}$/.test(optionValue) || Number(optionValue) < 1 || Number(optionValue) > 12 || parts.length) {
-    await ctx.reply(usage + "\nChoose the poll option by its displayed number (1–12).");
+  if (!optionText || optionText.length > 120 || /[\r\n]/.test(optionText)) {
+    await ctx.reply(usage + "\nEnter the exact text of the poll option (not its number).");
     return { ok: false, reason: "invalid_option" };
   }
 
-  const requestUrl = new URL(API + "/Fun/Rch");
+  const requestUrl = new URL(API + "/Fun/chpoll");
   requestUrl.searchParams.set("action", "vote");
   requestUrl.searchParams.set("url", pollUrl);
-  requestUrl.searchParams.set("version", "v1");
-  requestUrl.searchParams.set("option", String(Number(optionValue)));
-
+  requestUrl.searchParams.set("message", optionText);
   try {
     const response = await fetch(requestUrl, {
-      method: "GET",
-      headers: { accept: "application/json" },
-      signal: AbortSignal.timeout(30000)
+      method: "GET", headers: { accept: "application/json" }, signal: AbortSignal.timeout(60000)
     });
     const responseText = await response.text();
     let payload;
-    try {
-      payload = JSON.parse(responseText);
-    } catch (error) {
-      ctx.logger?.error?.({ err: error, status: response.status }, "OmegaTech poll-vote endpoint returned invalid JSON");
-      await ctx.reply("⚠️ OmegaTech returned an unreadable response. The vote was not confirmed.");
+    try { payload = JSON.parse(responseText); }
+    catch (error) {
+      ctx.logger?.error?.({ err: error, status: response.status, response: responseText }, "OmegaTech channel-poll endpoint returned invalid JSON");
+      await ctx.reply("⚠️ OmegaTech returned an unreadable response. Poll-vote completion was not confirmed.");
       return { ok: false, reason: "invalid_response" };
     }
-
     if (!response.ok || payload?.success !== true || payload?.data?.success === false) {
-      ctx.logger?.error?.({ status: response.status, response: payload }, "OmegaTech poll-vote request failed");
-      await ctx.reply(String(payload?.message || payload?.error || "OmegaTech did not accept the poll-vote request.").slice(0, 250));
+      ctx.logger?.error?.({ status: response.status, response: payload, optionText }, "OmegaTech channel-poll request failed");
+      await ctx.reply(String(payload?.message || payload?.error || "OmegaTech did not complete the poll-vote request.").slice(0, 250));
       return { ok: false, reason: "api_failed" };
     }
-
-    const data = payload?.data || {};
-    const workers = data.workers || {};
-    const status = String(data.status || "Accepted");
-    const lines = [
-      "📊 Poll vote request accepted by OmegaTech.",
-      "🗳 Selected option: " + Number(optionValue),
-      "📌 API status: " + status
-    ];
-    if (Number.isFinite(Number(workers.total))) {
-      lines.push("⚙️ Workers: " + Number(workers.success || 0) + " successful, " +
-        Number(workers.queued || 0) + " queued, " + Number(workers.failed || 0) + " failed");
+    if (isStillProcessing(payload)) {
+      const status = String(payload?.data?.status || payload?.status || "processing");
+      ctx.logger?.info?.({ status: response.status, response: payload, optionText }, "OmegaTech accepted poll vote but has not confirmed completion");
+      await ctx.reply("⏳ Poll vote is still " + status + ". OmegaTech has not confirmed completion yet, so I won't mark it as done.");
+      return { ok: true, completed: false, pending: true, optionText };
     }
-    lines.push("Note: API acceptance/queueing does not guarantee that WhatsApp recorded the vote.");
-    await ctx.reply(withPoweredFooter(unicodeBox("📡 CHANNEL POLL VOTE", lines.join("\n"), { footer: false }), 2500));
-    ctx.logger?.info?.({ status: response.status, option: Number(optionValue), workers }, "OmegaTech accepted channel poll-vote request");
-    return { ok: true, option: Number(optionValue), apiStatus: status, deliveryVerified: false };
+    ctx.logger?.info?.({ status: response.status, response: payload, optionText }, "OmegaTech channel poll vote completed");
+    await ctx.reply("✅ POLL VOTE COMPLETED\n🗳 Selected option: " + optionText +
+      "\n📌 OmegaTech returned a successful final response.");
+    return { ok: true, completed: true, optionText, response: payload };
   } catch (error) {
-    ctx.logger?.error?.({ err: error, option: Number(optionValue) }, "OmegaTech poll-vote request errored");
-    await ctx.reply("Could not reach OmegaTech. No poll vote was confirmed.");
+    ctx.logger?.error?.({ err: error, optionText }, "OmegaTech poll-vote request errored");
+    await ctx.reply("⚠️ Could not reach OmegaTech. Poll-vote completion was not confirmed.");
     return { ok: false, reason: "network_error" };
   }
 }
