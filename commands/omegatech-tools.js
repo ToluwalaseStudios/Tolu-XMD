@@ -158,7 +158,97 @@ export async function runReact(ctx) {
   }
 }
 
+
+export async function runPollVote(ctx) {
+  const prefix = ctx.config.prefix;
+  const usage = "Usage: " + prefix + "pollvote <WhatsApp channel poll link> <option number>\\nExample: " +
+    prefix + "pollvote https://whatsapp.com/channel/CHANNEL_ID/POST_ID 1";
+  const parts = String(ctx.args || "").trim().split(/\\s+/).filter(Boolean);
+  const urlValue = parts.shift() || "";
+  const optionValue = parts.shift() || "";
+
+  let pollUrl;
+  try {
+    const parsed = new URL(urlValue);
+    if (parsed.protocol !== "https:" ||
+        !["whatsapp.com", "www.whatsapp.com"].includes(parsed.hostname.toLowerCase()) ||
+        !/^\\/channel\\/[^/]+\\/[^/]+\\/?$/.test(parsed.pathname) ||
+        parsed.search || parsed.hash || parsed.username || parsed.password) {
+      await ctx.reply(usage);
+      return { ok: false, reason: "invalid_url" };
+    }
+    pollUrl = parsed.toString();
+  } catch {
+    await ctx.reply(usage);
+    return { ok: false, reason: "invalid_url" };
+  }
+
+  // OmegaTech's supplied vote endpoint accepts one option index. It does not
+  // document a vote-count parameter, so this command submits one vote request.
+  if (!/^\\d{1,2}$/.test(optionValue) || Number(optionValue) < 1 || Number(optionValue) > 12 || parts.length) {
+    await ctx.reply(usage + "\\nChoose the poll option by its displayed number (1–12).");
+    return { ok: false, reason: "invalid_option" };
+  }
+
+  const requestUrl = new URL(API + "/Fun/Rch");
+  requestUrl.searchParams.set("action", "vote");
+  requestUrl.searchParams.set("url", pollUrl);
+  requestUrl.searchParams.set("version", "v1");
+  requestUrl.searchParams.set("option", String(Number(optionValue)));
+
+  try {
+    const response = await fetch(requestUrl, {
+      method: "GET",
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(30000)
+    });
+    const responseText = await response.text();
+    let payload;
+    try {
+      payload = JSON.parse(responseText);
+    } catch (error) {
+      ctx.logger?.error?.({ err: error, status: response.status }, "OmegaTech poll-vote endpoint returned invalid JSON");
+      await ctx.reply("⚠️ OmegaTech returned an unreadable response. The vote was not confirmed.");
+      return { ok: false, reason: "invalid_response" };
+    }
+
+    if (!response.ok || payload?.success !== true || payload?.data?.success === false) {
+      ctx.logger?.error?.({ status: response.status, response: payload }, "OmegaTech poll-vote request failed");
+      await ctx.reply(String(payload?.message || payload?.error || "OmegaTech did not accept the poll-vote request.").slice(0, 250));
+      return { ok: false, reason: "api_failed" };
+    }
+
+    const data = payload?.data || {};
+    const workers = data.workers || {};
+    const status = String(data.status || "Accepted");
+    const lines = [
+      "📊 Poll vote request accepted by OmegaTech.",
+      "🗳 Selected option: " + Number(optionValue),
+      "📌 API status: " + status
+    ];
+    if (Number.isFinite(Number(workers.total))) {
+      lines.push("⚙️ Workers: " + Number(workers.success || 0) + " successful, " +
+        Number(workers.queued || 0) + " queued, " + Number(workers.failed || 0) + " failed");
+    }
+    lines.push("Note: API acceptance/queueing does not guarantee that WhatsApp recorded the vote.");
+    await ctx.reply(withPoweredFooter(unicodeBox("📡 CHANNEL POLL VOTE", lines.join("\\n"), { footer: false }), 2500));
+    ctx.logger?.info?.({ status: response.status, option: Number(optionValue), workers }, "OmegaTech accepted channel poll-vote request");
+    return { ok: true, option: Number(optionValue), apiStatus: status, deliveryVerified: false };
+  } catch (error) {
+    ctx.logger?.error?.({ err: error, option: Number(optionValue) }, "OmegaTech poll-vote request errored");
+    await ctx.reply("Could not reach OmegaTech. No poll vote was confirmed.");
+    return { ok: false, reason: "network_error" };
+  }
+}
+
 export default [
+  {
+    name: "pollvote",
+    aliases: ["channelvote"],
+    category: "Channel Tools",
+    description: "Submit a vote for an option in a WhatsApp Channel poll",
+    run: runPollVote
+  },
   {
     name: "react",
     aliases: [],
