@@ -30,10 +30,10 @@ test("pollvote uses the documented channel-poll endpoint and exact option text",
     assert.equal(result.ok, true);
     assert.equal(result.completed, true);
     assert.equal(result.optionText, "Yes, I agree");
-    assert.equal(requested.pathname, "/api/tools/wa-tool");
+    assert.equal(requested.pathname, "/api/Fun/chpoll");
     assert.equal(requested.searchParams.get("action"), "vote");
     assert.equal(requested.searchParams.get("url"), "https://whatsapp.com/channel/CHANNEL/100");
-    assert.equal(requested.searchParams.get("option"), "Yes, I agree");
+    assert.equal(requested.searchParams.get("message"), "Yes, I agree");
     assert.match(replies[0], /POLL VOTE COMPLETED/);
   } finally {
     globalThis.fetch = originalFetch;
@@ -95,9 +95,9 @@ test("react uses the documented retrying channel reaction endpoint", async () =>
     ));
     assert.equal(result.ok, true);
     assert.equal(result.completed, true);
-    assert.equal(requested.pathname, "/api/tools/react-channel");
+    assert.equal(requested.pathname, "/api/Fun/rch2");
     assert.equal(requested.searchParams.get("action"), "react");
-    assert.equal(requested.searchParams.get("emojis"), "🔥,❤️");
+    assert.equal(requested.searchParams.get("reactions"), "🔥,❤️");
     assert.match(replies[0], /REACTION COMPLETED/);
   } finally {
     globalThis.fetch = originalFetch;
