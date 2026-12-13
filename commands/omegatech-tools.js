@@ -140,9 +140,16 @@ export async function runReact(ctx) {
       "\n📌 OmegaTech returned a successful final response.");
     return { ok: true, completed: true, requestedEmojis: emojis, response: payload };
   } catch (error) {
-    ctx.logger?.error?.({ err: error, emojis }, "OmegaTech channel-reaction request errored");
-    await ctx.reply("⚠️ Could not reach OmegaTech. Reaction completion was not confirmed.");
-    return { ok: false, reason: "network_error" };
+    const cause = error?.cause || error;
+    const code = String(cause?.code || error?.code || "");
+    const host = String(cause?.hostname || error?.hostname || "");
+    ctx.logger?.error?.({ err: error, code, hostname: host, emojis }, "OmegaTech channel-reaction request errored");
+    if (code === "ENOTFOUND" && host) {
+      await ctx.reply("⚠️ DNS lookup failed for " + host + ". The bot could not resolve the API host; this is a network/DNS failure, not an emoji-format error.");
+    } else {
+      await ctx.reply("⚠️ Could not connect to OmegaTech (" + (code || "network error") + "). Reaction completion was not confirmed.");
+    }
+    return { ok: false, reason: "network_error", code, hostname: host };
   }
 }
 
