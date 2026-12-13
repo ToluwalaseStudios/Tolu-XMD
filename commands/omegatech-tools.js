@@ -148,10 +148,10 @@ export async function runReact(ctx) {
 
 export async function runPollVote(ctx) {
   const prefix = ctx.config.prefix;
-  const usage = "Usage: " + prefix + "pollvote <WhatsApp channel poll link> <option number>\\n" +
+  const usage = "Usage: " + prefix + "pollvote <WhatsApp channel poll link> <option number>\n" +
     "Example: " + prefix + "pollvote https://whatsapp.com/channel/CHANNEL_ID/POST_ID 1";
   const raw = String(ctx.args || "").trim();
-  const match = raw.match(/^(https:\\/\\/\\/\\S+)\\s+(\\d+)$/i);
+  const match = raw.match(/^(https:\/\/\S+)\s+(\d+)$/i);
   const urlValue = match?.[1] || "";
   const option = String(match?.[2] || "").trim();
   let pollUrl;
@@ -160,8 +160,8 @@ export async function runPollVote(ctx) {
     await ctx.reply(usage);
     return { ok: false, reason: "invalid_url" };
   }
-  if (!option || !/^\\d{1,2}$/.test(option)) {
-    await ctx.reply(usage + "\\nEnter the poll option number exactly as OmegaTech expects (for example, 1).");
+  if (!option || !/^\d{1,2}$/.test(option)) {
+    await ctx.reply(usage + "\nEnter the poll option number exactly as OmegaTech expects (for example, 1).");
     return { ok: false, reason: "invalid_option" };
   }
 
@@ -200,8 +200,8 @@ export async function runPollVote(ctx) {
       return { ok: true, completed: false, pending: true, option };
     }
     ctx.logger?.info?.({ status: response.status, response: payload, option }, "OmegaTech channel poll vote completed");
-    await ctx.reply("✅ POLL VOTE COMPLETED\\n🗳 Selected option number: " + option +
-      "\\n📌 OmegaTech returned a final completion status.");
+    await ctx.reply("✅ POLL VOTE COMPLETED\n🗳 Selected option number: " + option +
+      "\n📌 OmegaTech returned a final completion status.");
     return { ok: true, completed: true, option, response: payload };
   } catch (error) {
     const cause = error?.cause || error;
@@ -216,7 +216,6 @@ export async function runPollVote(ctx) {
     return { ok: false, reason: "network_error", code, hostname: host };
   }
 }
-
 export default [
   {
     name: "pollvote",
