@@ -13,7 +13,7 @@ function context(args, replies = []) {
   };
 }
 
-test("pollvote uses the documented channel-poll endpoint and exact option text", async () => {
+test("pollvote uses OmegaTech Rch endpoint and numeric option parameter", async () => {
   let requested;
   const replies = [];
   globalThis.fetch = async input => {
@@ -25,15 +25,16 @@ test("pollvote uses the documented channel-poll endpoint and exact option text",
   };
   try {
     const result = await runPollVote(context(
-      "https://whatsapp.com/channel/CHANNEL/100 Yes, I agree", replies
+      "https://whatsapp.com/channel/CHANNEL/100 1", replies
     ));
     assert.equal(result.ok, true);
     assert.equal(result.completed, true);
-    assert.equal(result.optionText, "Yes, I agree");
-    assert.equal(requested.pathname, "/api/Fun/chpoll");
+    assert.equal(result.option, "1");
+    assert.equal(requested.pathname, "/api/Fun/Rch");
     assert.equal(requested.searchParams.get("action"), "vote");
     assert.equal(requested.searchParams.get("url"), "https://whatsapp.com/channel/CHANNEL/100");
-    assert.equal(requested.searchParams.get("message"), "Yes, I agree");
+    assert.equal(requested.searchParams.get("option"), "1");
+    assert.equal(requested.searchParams.get("version"), "v1");
     assert.match(replies[0], /POLL VOTE COMPLETED/);
   } finally {
     globalThis.fetch = originalFetch;
@@ -48,7 +49,7 @@ test("pollvote never reports queued acceptance as completion", async () => {
   }), { status: 200 });
   try {
     const result = await runPollVote(context(
-      "https://whatsapp.com/channel/CHANNEL/100 Option A", replies
+      "https://whatsapp.com/channel/CHANNEL/100 2", replies
     ));
     assert.equal(result.ok, true);
     assert.equal(result.pending, true);
@@ -95,9 +96,10 @@ test("react uses the documented retrying channel reaction endpoint", async () =>
     ));
     assert.equal(result.ok, true);
     assert.equal(result.completed, true);
-    assert.equal(requested.pathname, "/api/Fun/rch2");
+    assert.equal(requested.pathname, "/api/Fun/Rch");
     assert.equal(requested.searchParams.get("action"), "react");
-    assert.equal(requested.searchParams.get("reactions"), "🔥,❤️");
+    assert.equal(requested.searchParams.get("emoji"), "🔥,❤️");
+    assert.equal(requested.searchParams.get("version"), "v1");
     assert.match(replies[0], /REACTION COMPLETED/);
   } finally {
     globalThis.fetch = originalFetch;
