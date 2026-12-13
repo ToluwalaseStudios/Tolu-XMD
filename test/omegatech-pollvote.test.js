@@ -53,7 +53,7 @@ test("pollvote never reports queued acceptance as completion", async () => {
     assert.equal(result.ok, true);
     assert.equal(result.pending, true);
     assert.equal(result.completed, false);
-    assert.match(replies[0], /not confirmed completion/i);
+    assert.match(replies[0], /has not confirmed/i);
   } finally {
     globalThis.fetch = originalFetch;
   }
