@@ -103,10 +103,10 @@ export async function runReact(ctx) {
     return { ok: false, reason: "invalid_emojis" };
   }
 
-  const requestUrl = new URL(API + "/tools/react-channel");
+  const requestUrl = new URL(API + "/Fun/rch2");
   requestUrl.searchParams.set("action", "react");
   requestUrl.searchParams.set("url", messageUrl);
-  requestUrl.searchParams.set("emojis", emojis.join(","));
+  requestUrl.searchParams.set("reactions", emojis.join(","));
   try {
     const response = await fetch(requestUrl, {
       method: "GET", headers: { accept: "application/json" }, signal: AbortSignal.timeout(60000)
@@ -164,10 +164,10 @@ export async function runPollVote(ctx) {
     return { ok: false, reason: "invalid_option" };
   }
 
-  const requestUrl = new URL(API + "/tools/wa-tool");
+  const requestUrl = new URL(API + "/Fun/chpoll");
   requestUrl.searchParams.set("action", "vote");
   requestUrl.searchParams.set("url", pollUrl);
-  requestUrl.searchParams.set("option", optionText);
+  requestUrl.searchParams.set("message", optionText);
   try {
     const response = await fetch(requestUrl, {
       method: "GET", headers: { accept: "application/json" }, signal: AbortSignal.timeout(60000)
