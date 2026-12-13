@@ -103,10 +103,11 @@ export async function runReact(ctx) {
     return { ok: false, reason: "invalid_emojis" };
   }
 
-  const requestUrl = new URL(API + "/Fun/rch2");
+  const requestUrl = new URL(API + "/Fun/Rch");
   requestUrl.searchParams.set("action", "react");
   requestUrl.searchParams.set("url", messageUrl);
-  requestUrl.searchParams.set("reactions", emojis.join(","));
+  requestUrl.searchParams.set("emoji", emojis.join(","));
+  requestUrl.searchParams.set("version", "v1");
   try {
     const response = await fetch(requestUrl, {
       method: "GET", headers: { accept: "application/json" }, signal: AbortSignal.timeout(60000)
@@ -147,27 +148,28 @@ export async function runReact(ctx) {
 
 export async function runPollVote(ctx) {
   const prefix = ctx.config.prefix;
-  const usage = "Usage: " + prefix + "pollvote <WhatsApp channel poll link> <exact poll option text>\n" +
-    "Example: " + prefix + "pollvote https://whatsapp.com/channel/CHANNEL_ID/POST_ID Option text";
+  const usage = "Usage: " + prefix + "pollvote <WhatsApp channel poll link> <option number>\\n" +
+    "Example: " + prefix + "pollvote https://whatsapp.com/channel/CHANNEL_ID/POST_ID 1";
   const raw = String(ctx.args || "").trim();
-  const match = raw.match(/^(https:\/\/\S+)\s+([\s\S]+)$/i);
+  const match = raw.match(/^(https:\\/\\/\\/\\S+)\\s+(\\d+)$/i);
   const urlValue = match?.[1] || "";
-  const optionText = String(match?.[2] || "").trim();
+  const option = String(match?.[2] || "").trim();
   let pollUrl;
   try { pollUrl = channelMessageUrl(urlValue); }
   catch {
     await ctx.reply(usage);
     return { ok: false, reason: "invalid_url" };
   }
-  if (!optionText || optionText.length > 120 || /[\r\n]/.test(optionText)) {
-    await ctx.reply(usage + "\nEnter the exact text of the poll option (not its number).");
+  if (!option || !/^\\d{1,2}$/.test(option)) {
+    await ctx.reply(usage + "\\nEnter the poll option number exactly as OmegaTech expects (for example, 1).");
     return { ok: false, reason: "invalid_option" };
   }
 
-  const requestUrl = new URL(API + "/Fun/chpoll");
+  const requestUrl = new URL(API + "/Fun/Rch");
   requestUrl.searchParams.set("action", "vote");
   requestUrl.searchParams.set("url", pollUrl);
-  requestUrl.searchParams.set("message", optionText);
+  requestUrl.searchParams.set("option", option);
+  requestUrl.searchParams.set("version", "v1");
   try {
     const response = await fetch(requestUrl, {
       method: "GET", headers: { accept: "application/json" }, signal: AbortSignal.timeout(60000)
@@ -181,24 +183,37 @@ export async function runPollVote(ctx) {
       return { ok: false, reason: "invalid_response" };
     }
     if (!response.ok || payload?.success !== true || payload?.data?.success === false) {
-      ctx.logger?.error?.({ status: response.status, response: payload, optionText }, "OmegaTech channel-poll request failed");
-      await ctx.reply(String(payload?.message || payload?.error || "OmegaTech did not complete the poll-vote request.").slice(0, 250));
+      ctx.logger?.error?.({ status: response.status, response: payload, option }, "OmegaTech channel-poll request failed");
+      await ctx.reply(String(payload?.message || payload?.error || "OmegaTech did not accept the poll-vote request.").slice(0, 250));
       return { ok: false, reason: "api_failed" };
     }
     if (isStillProcessing(payload)) {
       const status = String(payload?.data?.status || payload?.status || "processing");
-      ctx.logger?.info?.({ status: response.status, response: payload, optionText }, "OmegaTech accepted poll vote but has not confirmed completion");
-      await ctx.reply("⏳ Poll vote is still " + status + ". OmegaTech has not confirmed completion yet, so I won't mark it as done.");
-      return { ok: true, completed: false, pending: true, optionText };
+      ctx.logger?.info?.({ status: response.status, response: payload, option }, "OmegaTech accepted poll vote but has not confirmed completion");
+      await ctx.reply("⏳ Poll vote is " + status + ". OmegaTech has accepted/queued the request, but has not confirmed that the vote appeared.");
+      return { ok: true, completed: false, pending: true, option };
     }
-    ctx.logger?.info?.({ status: response.status, response: payload, optionText }, "OmegaTech channel poll vote completed");
-    await ctx.reply("✅ POLL VOTE COMPLETED\n🗳 Selected option: " + optionText +
-      "\n📌 OmegaTech returned a successful final response.");
-    return { ok: true, completed: true, optionText, response: payload };
+    const state = apiState(payload);
+    if (!/^(completed|complete|success|successful|delivered)$/.test(state)) {
+      ctx.logger?.warn?.({ status: response.status, response: payload, option }, "OmegaTech poll-vote outcome is not conclusive");
+      await ctx.reply("⚠️ OmegaTech responded, but its result does not confirm that the vote was completed.");
+      return { ok: true, completed: false, pending: true, option };
+    }
+    ctx.logger?.info?.({ status: response.status, response: payload, option }, "OmegaTech channel poll vote completed");
+    await ctx.reply("✅ POLL VOTE COMPLETED\\n🗳 Selected option number: " + option +
+      "\\n📌 OmegaTech returned a final completion status.");
+    return { ok: true, completed: true, option, response: payload };
   } catch (error) {
-    ctx.logger?.error?.({ err: error, optionText }, "OmegaTech poll-vote request errored");
-    await ctx.reply("⚠️ Could not reach OmegaTech. Poll-vote completion was not confirmed.");
-    return { ok: false, reason: "network_error" };
+    const cause = error?.cause || error;
+    const code = String(cause?.code || error?.code || "");
+    const host = String(cause?.hostname || error?.hostname || "");
+    ctx.logger?.error?.({ err: error, code, hostname: host, option }, "OmegaTech poll-vote network request failed");
+    if (code === "ENOTFOUND" && host) {
+      await ctx.reply("⚠️ DNS lookup failed for " + host + ". The bot could not resolve the API host; this is a network/DNS failure, not a poll-option error.");
+    } else {
+      await ctx.reply("⚠️ Could not connect to OmegaTech (" + (code || "network error") + "). Poll-vote completion was not confirmed.");
+    }
+    return { ok: false, reason: "network_error", code, hostname: host };
   }
 }
 
