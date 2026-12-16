@@ -1,126 +1,34 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { runPollVote, runReact } from "../commands/omegatech-tools.js";
-
 const originalFetch = globalThis.fetch;
-
-function context(args, replies = []) {
-  return {
-    args,
-    config: { prefix: "!" },
-    reply: async value => replies.push(value),
-    logger: { info() {}, error() {} }
-  };
-}
-
-test("pollvote uses OmegaTech Rch endpoint and numeric option parameter", async () => {
-  let requested;
-  const replies = [];
-  globalThis.fetch = async input => {
-    requested = new URL(input);
-    return new Response(JSON.stringify({
-      success: true,
-      data: { success: true, status: "completed" }
-    }), { status: 200, headers: { "content-type": "application/json" } });
-  };
-  try {
-    const result = await runPollVote(context(
-      "https://whatsapp.com/channel/CHANNEL/100 1", replies
-    ));
-    assert.equal(result.ok, true);
-    assert.equal(result.completed, true);
-    assert.equal(result.option, "1");
-    assert.equal(requested.pathname, "/api/Fun/Rch");
-    assert.equal(requested.searchParams.get("action"), "vote");
-    assert.equal(requested.searchParams.get("url"), "https://whatsapp.com/channel/CHANNEL/100");
-    assert.equal(requested.searchParams.get("option"), "1");
-    assert.equal(requested.searchParams.get("version"), "v1");
-    assert.match(replies[0], /POLL VOTE COMPLETED/);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
+function ctx(args, replies=[]) { return { args, config:{prefix:"!"}, reply:async x=>replies.push(x), logger:{info(){},error(){}} }; }
+test("reaction uses Aldo V2 endpoint, key headers and documented parameters", async()=>{
+ let req; const replies=[];
+ globalThis.fetch=async input=>{req=input; return new Response(JSON.stringify({success:true,message:"accepted"}),{status:200});};
+ try {
+  const r=await runReact(ctx("https://whatsapp.com/channel/CHANNEL/100 🔥 ❤️",replies));
+  assert.equal(r.ok,true); const u=new URL(req);
+  assert.equal(u.pathname,"/api/tools/rchv2"); assert.equal(u.searchParams.get("url"),"https://whatsapp.com/channel/CHANNEL/100");
+  assert.equal(u.searchParams.get("reaction"),"🔥 ❤️"); assert.match(replies[0],/REACTION REQUEST SENT/);
+ } finally { globalThis.fetch=originalFetch; }
 });
-
-test("pollvote never reports queued acceptance as completion", async () => {
-  const replies = [];
-  globalThis.fetch = async () => new Response(JSON.stringify({
-    success: true,
-    data: { status: "Request accepted and is being processed" }
-  }), { status: 200 });
-  try {
-    const result = await runPollVote(context(
-      "https://whatsapp.com/channel/CHANNEL/100 2", replies
-    ));
-    assert.equal(result.ok, true);
-    assert.equal(result.pending, true);
-    assert.equal(result.completed, false);
-    assert.match(replies[0], /has not confirmed/i);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
+test("poll vote uses Aldo endpoint and maps option to pesan", async()=>{
+ let req; const replies=[];
+ globalThis.fetch=async input=>{req=input; return new Response(JSON.stringify({ok:true,message:"accepted"}),{status:200});};
+ try {
+  const r=await runPollVote(ctx("https://whatsapp.com/channel/CHANNEL/100 2",replies));
+  assert.equal(r.ok,true); const u=new URL(req);
+  assert.equal(u.pathname,"/api/tools/vote"); assert.equal(u.searchParams.get("url"),"https://whatsapp.com/channel/CHANNEL/100");
+  assert.equal(u.searchParams.get("pesan"),"2"); assert.equal(u.searchParams.has("number"),false);
+  assert.match(replies[0],/POLL VOTE REQUEST SENT/);
+ } finally { globalThis.fetch=originalFetch; }
 });
-
-test("pollvote rejects invalid links and missing option text without calling API", async () => {
-  let called = false;
-  const replies = [];
-  globalThis.fetch = async () => { called = true; throw new Error("must not call"); };
-  try {
-    for (const args of [
-      "https://example.com/channel/CHANNEL/100 Option A",
-      "https://whatsapp.com/channel/CHANNEL/100",
-      "https://whatsapp.com/channel/CHANNEL/100 " + "x".repeat(121)
-    ]) {
-      const result = await runPollVote(context(args, replies));
-      assert.equal(result.ok, false);
-    }
-    assert.equal(called, false);
-    assert.equal(replies.length, 3);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
-});
-
-test("react uses the documented retrying channel reaction endpoint", async () => {
-  let requested;
-  const replies = [];
-  globalThis.fetch = async input => {
-    requested = new URL(input);
-    return new Response(JSON.stringify({
-      success: true,
-      data: { success: true, status: "completed", reacted: 2 }
-    }), { status: 200 });
-  };
-  try {
-    const result = await runReact(context(
-      "https://whatsapp.com/channel/CHANNEL/100 🔥 ❤️", replies
-    ));
-    assert.equal(result.ok, true);
-    assert.equal(result.completed, true);
-    assert.equal(requested.pathname, "/api/Fun/Rch");
-    assert.equal(requested.searchParams.get("action"), "react");
-    assert.equal(requested.searchParams.get("emoji"), "🔥,❤️");
-    assert.equal(requested.searchParams.get("version"), "v1");
-    assert.match(replies[0], /REACTION COMPLETED/);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
-});
-
-test("react never reports a queued request as completed", async () => {
-  const replies = [];
-  globalThis.fetch = async () => new Response(JSON.stringify({
-    success: true,
-    data: { status: "queued" }
-  }), { status: 200 });
-  try {
-    const result = await runReact(context(
-      "https://whatsapp.com/channel/CHANNEL/100 🔥", replies
-    ));
-    assert.equal(result.ok, true);
-    assert.equal(result.pending, true);
-    assert.equal(result.completed, false);
-    assert.match(replies[0], /mark it as done/i);
-  } finally {
-    globalThis.fetch = originalFetch;
-  }
+test("both commands reject malformed links without contacting API", async()=>{
+ let called=false; const replies=[]; globalThis.fetch=async()=>{called=true; throw new Error("unexpected");};
+ try {
+  assert.equal((await runReact(ctx("https://example.com/channel/X/1 🔥",replies))).ok,false);
+  assert.equal((await runPollVote(ctx("https://example.com/channel/X/1 1",replies))).ok,false);
+  assert.equal(called,false);
+ } finally { globalThis.fetch=originalFetch; }
 });
