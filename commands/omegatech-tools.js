@@ -3,17 +3,43 @@ import { downloadMediaMessage } from "@whiskeysockets/baileys";
 import { getContextInfo, unwrapMessage } from "../lib/message-utils.js";
 import { unicodeBox, withPoweredFooter, safeFileName } from "../lib/api-client.js";
 
-const API = "https://api.aldoxd.xyz/api";
-const ALDO_API_KEY = "__ALDO_API_KEY__";
-function aldoHeaders() { return { accept: "application/json", "x-api-key": ALDO_API_KEY, apikey: ALDO_API_KEY, authorization: "Bearer " + ALDO_API_KEY }; }
-async function callAldo(path, params) {
- const url = new URL(API + path);
- for (const [k,v] of Object.entries(params)) if (v !== undefined && v !== null) url.searchParams.set(k, String(v));
- const res = await fetch(url, { method: "GET", headers: aldoHeaders(), signal: AbortSignal.timeout(60000) });
- const raw = await res.text(); let data;
- try { data = JSON.parse(raw); } catch { throw new Error("Aldo API returned unreadable JSON (HTTP " + res.status + ")."); }
- if (!res.ok || data?.success === false || data?.ok === false || data?.error) throw new Error(String(data?.message || data?.msg || data?.error || ("HTTP " + res.status)).slice(0,220));
- return data;
+const API = "https://api.omegatech.app/api/tools/wa-tool";
+const OMEGATECH_API_KEY = String(process.env.OMEGATECH_API_KEY || "").trim();
+
+async function callOmegaTech(params) {
+  const url = new URL(API);
+  for (const [key, value] of Object.entries(params)) {
+    if (value !== undefined && value !== null && String(value).trim()) {
+      url.searchParams.set(key, String(value));
+    }
+  }
+  if (OMEGATECH_API_KEY) url.searchParams.set("apiKey", OMEGATECH_API_KEY);
+
+  let response;
+  try {
+    response = await fetch(url, {
+      method: "GET",
+      headers: { accept: "application/json" },
+      signal: AbortSignal.timeout(90000)
+    });
+  } catch (error) {
+    throw new Error("Could not connect to OmegaTech API: " + String(error?.cause?.code || error?.message || "network error").slice(0, 120));
+  }
+
+  const raw = await response.text();
+  let data;
+  try {
+    data = JSON.parse(raw);
+  } catch {
+    throw new Error("OmegaTech returned a non-JSON response (HTTP " + response.status + ").");
+  }
+
+  const failed = !response.ok || data?.success === false || data?.ok === false ||
+    data?.status === "error" || Boolean(data?.error);
+  if (failed) {
+    throw new Error(String(data?.message || data?.msg || data?.error || data?.data?.message || ("HTTP " + response.status)).slice(0, 220));
+  }
+  return data;
 }
 
 function mediaNode(message) {
@@ -53,7 +79,7 @@ async function runPone(ctx) {
   form.append("file", new Blob([buffer], { type: mime }), filename);
   let response;
   try {
-    response = await fetch(API + "/tools/Pone-uploader", {
+    response = await fetch("https://api.aldoxd.xyz/api/tools/Pone-uploader", {
       method: "POST",
       body: form,
       signal: AbortSignal.timeout(120000)
@@ -88,43 +114,64 @@ function channelMessageUrl(value) {
   return parsed.toString();
 }
 
-function apiState(payload) {
-  const data = payload?.data || {};
-  return String(data.status || payload?.status || data.state || payload?.state || "").trim().toLowerCase();
-}
-
-function isStillProcessing(payload) {
-  return /accepted|queued|pending|processing|in[_ -]?progress|submitted|started/.test(apiState(payload));
+function apiMessage(data, fallback) {
+  return String(data?.message || data?.msg || data?.data?.message || fallback).slice(0, 220);
 }
 
 export async function runReact(ctx) {
- const usage = "Usage: " + ctx.config.prefix + "react <channel_message_link> <emoji> [emoji ...>";
- const parts = String(ctx.args || "").trim().split(/\s+/).filter(Boolean);
- const link = parts.shift() || ""; const emojis = parts;
- let url; try { url = channelMessageUrl(link); } catch { await ctx.reply(usage); return { ok:false, reason:"invalid_url" }; }
- if (!emojis.length || emojis.length > 5) { await ctx.reply(usage); return { ok:false, reason:"invalid_emojis" }; }
- try { const data = await callAldo("/tools/rchv2", { url, reaction: emojis.join(" ") });
-  await ctx.reply("✅ REACTION REQUEST SENT\n" + emojis.join(" ") + "\n" + String(data?.message || data?.msg || data?.data?.message || "Aldo API accepted the request.").slice(0,220));
-  return { ok:true, response:data };
- } catch (e) { ctx.logger?.error?.({err:e}, "Aldo reaction failed"); await ctx.reply("⚠️ Reaction failed: " + String(e.message || e).slice(0,220)); return {ok:false,reason:"api_error"}; }
+  const usage = "Usage: " + ctx.config.prefix + "react <channel_message_link> <emoji> [emoji ...]";
+  const parts = String(ctx.args || "").trim().split(/\s+/).filter(Boolean);
+  const link = parts.shift() || "";
+  const emojis = parts;
+  let url;
+  try { url = channelMessageUrl(link); }
+  catch { await ctx.reply(usage); return { ok: false, reason: "invalid_url" }; }
+  if (!emojis.length || emojis.length > 5) {
+    await ctx.reply(usage);
+    return { ok: false, reason: "invalid_emojis" };
+  }
+
+  try {
+    const data = await callOmegaTech({ action: "react", url, emoji: emojis.join(",") });
+    await ctx.reply("✅ REACTION REQUEST SENT\n" + emojis.join(" ") + "\n" + apiMessage(data, "OmegaTech accepted the request."));
+    return { ok: true, response: data };
+  } catch (error) {
+    ctx.logger?.error?.({ err: error }, "OmegaTech reaction failed");
+    await ctx.reply("⚠️ Reaction failed: " + String(error.message || error).slice(0, 220));
+    return { ok: false, reason: "api_error" };
+  }
 }
 
 export async function runPollVote(ctx) {
- const usage = "Usage: " + ctx.config.prefix + "pollvote <channel_poll_link> <option_number>";
- const m = String(ctx.args || "").trim().match(/^(https:\/\/\S+)\s+(\d{1,2})$/i);
- let url; try { url = channelMessageUrl(m?.[1] || ""); } catch { await ctx.reply(usage); return {ok:false,reason:"invalid_url"}; }
- const option = m?.[2]; if (!option) { await ctx.reply(usage); return {ok:false,reason:"invalid_option"}; }
- try { const data = await callAldo("/tools/vote", { url, pesan: option });
-  await ctx.reply("✅ POLL VOTE REQUEST SENT\nSelected option: " + option + "\n" + String(data?.message || data?.msg || data?.data?.message || "Aldo API accepted the request.").slice(0,220));
-  return {ok:true, option, response:data};
- } catch (e) { ctx.logger?.error?.({err:e}, "Aldo poll vote failed"); await ctx.reply("⚠️ Poll vote failed: " + String(e.message || e).slice(0,220)); return {ok:false,reason:"api_error"}; }
+  const usage = "Usage: " + ctx.config.prefix + "pollvote <channel_poll_link> <exact_poll_option_text>";
+  const input = String(ctx.args || "").trim();
+  const match = input.match(/^(https:\/\/\S+)\s+(.+)$/i);
+  let url;
+  try { url = channelMessageUrl(match?.[1] || ""); }
+  catch { await ctx.reply(usage); return { ok: false, reason: "invalid_url" }; }
+  const option = String(match?.[2] || "").trim();
+  if (!option || option.length > 200) {
+    await ctx.reply(usage);
+    return { ok: false, reason: "invalid_option" };
+  }
+
+  try {
+    const data = await callOmegaTech({ action: "vote", url, option });
+    await ctx.reply("✅ POLL VOTE REQUEST SENT\nSelected option: " + option + "\n" + apiMessage(data, "OmegaTech accepted the request."));
+    return { ok: true, option, response: data };
+  } catch (error) {
+    ctx.logger?.error?.({ err: error }, "OmegaTech poll vote failed");
+    await ctx.reply("⚠️ Poll vote failed: " + String(error.message || error).slice(0, 220));
+    return { ok: false, reason: "api_error" };
+  }
 }
+
 export default [
   {
     name: "pollvote",
     aliases: ["channelvote"],
     category: "Channel Tools",
-    description: "Submit a vote for an option in a WhatsApp Channel poll",
+    description: "Vote for an exact option in a WhatsApp Channel poll",
     run: runPollVote
   },
   {
