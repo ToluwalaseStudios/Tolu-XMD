@@ -26,6 +26,8 @@ official WhiskeySockets Baileys package.
 - `!mode private` — allow commands only from the configured owner.
 - `!mode public` — allow all users to use available commands.
 - `!setprefix <prefix>` — change the command prefix (owner only).
+- `!react <channel_message_link> <emoji> [emoji ...]` — react to a WhatsApp Channel post (up to five emojis).
+- `!pollvote <channel_poll_link> <exact_option_text>` — vote using the poll option's exact displayed text. The option number alone is not accepted.
 
 The prefix defaults to `!`. If you change it, use the new prefix for subsequent commands.
 
