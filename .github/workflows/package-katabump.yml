@@ -2,7 +2,7 @@ name: Package KataBump deployment
 
 on:
   push:
-    branches: [main]
+    branches: [main, fix/aldo-channel-reaction-vote]
   workflow_dispatch:
 
 jobs:
