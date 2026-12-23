@@ -163,7 +163,7 @@ async function saveProfilePicture(ctx) {
 }
 
 export default [
-  { name: "video2audio", aliases: ["v2a", "tomp3"], category: "Media Tools", description: "Convert a replied-to video into MP3 audio.", run: videoToAudio },
+  { name: "v2a", aliases: ["video2audio", "tomp3"], category: "Media Tools", description: "Convert a replied-to video into MP3 audio.", run: videoToAudio },
   { name: "audio2video", aliases: ["a2v", "audiovideo"], category: "Media Tools", description: "Turn replied-to audio into an MP4 waveform video.", run: audioToVideo },
   { name: "sticker2img", aliases: ["toimg", "stickertoimage"], category: "Media Tools", description: "Convert a replied-to sticker into a PNG image.", run: stickerToImage },
   { name: "savepp", aliases: ["getpp", "profilepic"], category: "Media Tools", description: "Save the available WhatsApp profile picture for yourself, a mentioned user, or a replied-to sender.", run: saveProfilePicture }
