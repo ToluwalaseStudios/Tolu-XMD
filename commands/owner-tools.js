@@ -91,25 +91,20 @@ const setNameCommand = {
   name: "setname",
   aliases: ["setprofilename", "setprofile"],
   category: "Owner",
-  description: "Change the WhatsApp profile name of the bot's own account.",
+  description: "Update the WhatsApp profile name of the bot account.",
   run: async ctx => {
-    if (!requireOwnerPersonalDm(ctx)) return;
-    const name = String(ctx.args || "").trim();
-    if (!name) {
-      return ctx.reply("Usage: " + ctx.config.prefix + "setname <new profile name>");
-    }
-    if (name.length > 25) {
-      return ctx.reply("❌ WhatsApp profile names can contain up to 25 characters.");
-    }
-    if (typeof ctx.sock?.updateProfileName !== "function") {
-      return ctx.reply("❌ This Baileys connection does not support profile-name updates.");
-    }
+    if (!ctx.owner) return ctx.reply("⛔ Only the bot owner can change the bot profile name.");
+    const name = String(ctx.args || "").normalize("NFC").replace(/[\\u0000-\\u001f\\u007f]/g, " ").replace(/\\s+/g, " ").trim();
+    if (!name) return ctx.reply("Usage: " + ctx.config.prefix + "setname <new profile name>");
+    if ([...name].length > 25) return ctx.reply("❌ WhatsApp profile names can contain up to 25 characters.");
+    const update = ctx.sock?.updateProfileName;
+    if (typeof update !== "function") return ctx.reply("❌ The active WhatsApp connection does not expose the profile-name update method. Reconnect with the current Baileys build and retry.");
     try {
-      await ctx.sock.updateProfileName(name);
-      return ctx.reply("✅ *PROFILE NAME UPDATED*\n\nNew name: " + name);
+      await update.call(ctx.sock, name);
+      return ctx.reply("✅ *PROFILE NAME UPDATE REQUEST ACCEPTED*\\n\\nNew name: " + name + "\\nIf WhatsApp has not refreshed it immediately, allow a short moment and check the bot profile again.");
     } catch (error) {
-      return ctx.reply("❌ Could not update the WhatsApp profile name: " +
-        String(error?.message || "WhatsApp rejected the update.").slice(0, 180));
+      const message = String(error?.data?.message || error?.output?.payload?.message || error?.message || "WhatsApp rejected the profile update.").replace(/[\\r\\n]+/g, " ").slice(0, 180);
+      return ctx.reply("❌ Could not update the WhatsApp profile name: " + message);
     }
   }
 };
