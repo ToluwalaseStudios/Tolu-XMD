@@ -9,13 +9,13 @@ const arcadePath = path.resolve(directory, "../games/toluwalase-arcade.html");
 const gamesCommand = {
   name: "games",
   aliases: ["arcade", "minigames"],
-  category: "Games",
-  description: "Play realistic touchscreen arcade games directly inside WhatsApp on Android.",
+  category: "Fun Games",
+  description: "Play Velocity Run and Space Rush arcade games inside WhatsApp on supported Android clients.",
   run: async ctx => {
     const markup = await readFile(arcadePath, "utf8");
     await sendHtmlApp(ctx.sock, ctx.jid, markup, {
-      title: "♛ TOLUWALASE XMD ARCADE",
-      height: 680,
+      title: "TOLUWALASE XMD ARCADE",
+      height: 860,
       maxBytes: 256 * 1024,
       bypassDownload: true
     });
