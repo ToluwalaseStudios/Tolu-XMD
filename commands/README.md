@@ -1,6 +1,6 @@
 # Command modules
 
-The public release contains **184 commands across 18 menu sections**.
+The public release includes media conversion and profile-picture utilities alongside the existing command sections.
 
 | Menu section | Command names |
 | --- | --- |
@@ -18,7 +18,7 @@ The public release contains **184 commands across 18 menu sections**.
 | Anime Reactions | hug, kabedon, kiss, lappillow, laugh, lurk, nod, nom, nope, nya, pat, peck, poke, pout, run, salute, shake |
 | Anime Moves | shocked, shrug, sip, sleep, smile, smug, spin, stare, teehee, think, thumbsup, tickle, wag, wave, wink, yawn, yeet |
 | Canvas Tools | wndwqute, canvasquote |
-| Media Tools | lyrics |
+| Media Tools | lyrics, video2audio, audio2video, sticker2img, savepp |
 | Chat Privacy | privacy |
 | Status Tools | statusdraft, statusideas |
 | Owner Tools | runtime |
@@ -40,7 +40,7 @@ The bank, enabled-group list, settings and per-group non-repeat tracking are sto
 
 - `!buildapp <description>` creates a web app and attempts to retrieve the generated session files as `Buildapp-project.zip`.
 - `!buildapp download` retries retrieval of the latest saved project in the current bot session.
-- `!buildapp followup | <changes>` updates the saved project and attempts to send a refreshed ZIP.
+- `!buildapp followup | <changes>` updates the saved project and attempts to send a refreshed ZIP.\n\n### Media conversion\n\n- `!video2audio` — reply to a video to extract MP3 audio.\n- `!audio2video` — reply to audio to create an MP4 waveform video.\n- `!sticker2img` — reply to a sticker to save its first frame as PNG.\n- `!savepp` — save your own profile picture; mention a user, reply to their message, or pass a phone number with country code to request an available public profile photo.\n\nThe social-media download commands try Toluwalase API first, then OmegaTech universal download providers, then the Zuko AIO fallback.
 - A live preview URL is shown only when the provider actually returns one. Generating source files does not itself publish the website.
 
 The Channel menu section, its commands and channel-specific integrations are deliberately absent.
