@@ -826,6 +826,12 @@ async function downloadFromCeenaija(query) {
 
 async function runLegacyMediaFallback(ctx, sourceUrl, label, primaryError) {
   const failures = ["Toluwalase API: " + String(primaryError?.message || primaryError).slice(0, 160)];
+  const endpoints = [
+    { label: "OmegaTech universal v3", url: "https://api.omegatech.app/api/download/All-downloader-v3",
+      params: { action: "resolve", url: sourceUrl, quality: "720" } },
+    { label: "OmegaTech universal", url: "https://api.omegatech.app/api/download/all",
+      params: { action: "resolve", url: sourceUrl, quality: "720", engine: "auto" } }
+  ];
   try {
     const fileUrl = new URL(AIO_FILE_API);
     fileUrl.searchParams.set("url", sourceUrl);
@@ -834,12 +840,6 @@ async function runLegacyMediaFallback(ctx, sourceUrl, label, primaryError) {
   } catch (error) {
     failures.push("Zuko AIO: " + String(error?.message || error).slice(0, 140));
   }
-  const endpoints = [
-    { label: "OmegaTech universal v3", url: "https://api.omegatech.app/api/download/All-downloader-v3",
-      params: { action: "resolve", url: sourceUrl, quality: "720" } },
-    { label: "OmegaTech universal", url: "https://api.omegatech.app/api/download/all",
-      params: { action: "resolve", url: sourceUrl, quality: "720", engine: "auto" } }
-  ];
   for (const provider of endpoints) {
     try {
       const payload = await requestExternalJson(provider.url, provider.params, 90000);
