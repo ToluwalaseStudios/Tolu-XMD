@@ -10,7 +10,7 @@ export default Object.freeze({
     { key: "Group Tools", title: "🎅🏻 👥 GROUP TOOLS ✨", commandNames: ["revoke", "kick", "add", "promote", "demote", "leave", "antilink", "warn", "warnlist", "welcome", "goodbye", "groupinfo", "groupjid", "getgcpp", "groupcount", "groupstats", "admins", "tagall", "link", "groupname", "groupdesc", "close", "open"] },
     { key: "Downloads", title: "🎁 📥 DOWNLOADS ❄️", commandNames: ["aio", "fb", "twitter", "instagram", "ytmp4", "tiktok", "song", "play", "ytaudio", "ytvideo", "upload", "moviebox", "spotify", "fetch"] },
     { key: "Channel Tools", title: "🔔 📡 CHANNEL TOOLS 🎄", commandNames: ["react", "pollvote"] },
-    { key: "Fun Games", title: "⛄ 🎮 FUN GAMES 🎁", commandNames: ["calc", "poll", "coinflip", "dice", "8ball", "choose", "trivia", "riddle", "activity"] },
+    { key: "Fun Games", title: "⛄ 🎮 FUN GAMES 🎁", commandNames: ["calc", "poll", "coinflip", "dice", "8ball", "choose", "trivia", "riddle", "activity", "games"] },
     { key: "Canvas Tools", title: "✨ 🖼 CANVAS TOOLS ❄️", commandNames: ["wndwqute", "canvasquote"] },
     { key: "Media Tools", title: "🎄 🛠 MEDIA TOOLS 🎁", commandNames: ["vv", "vv2", "vvreact", "soundsticker", "soundaudio", "lyrics", "v2a", "audio2video", "sticker2img", "savepp"] },
     { key: "Chat Privacy", title: "❄️ 🔒 CHAT PRIVACY 🎄", commandNames: ["antidelete", "privacy"] },
