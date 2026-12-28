@@ -128,7 +128,7 @@ const commands = [
         await ctx.reply("🔒 Owner-only. Run this command in your private DM with the bot.");
         return;
       }
-      const match = String(ctx.args || "").trim().match(new RegExp("^(" + TARGET_PART + ")\\s+(" + DURATION_PART + ")(?:\\s+([\\s\\S]*))?$", "i"));
+      const match = String(ctx.args || "").trim().match(new RegExp("^(" + TARGET_PART + ")\\s+(" + DURATION_PART + ")\\s+([\\s\\S]+)$", "i"));
       const target = match ? parseTarget(match[1]) : null;
       const seconds = match ? parseDuration(match[2]) : null;
       if (!match || !target || !seconds || !match[3].trim()) {
