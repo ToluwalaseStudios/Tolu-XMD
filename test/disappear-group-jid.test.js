@@ -39,7 +39,7 @@ test("groupjid searches groups privately and returns the matching JID", async ()
 
 test("groupjid refuses to run inside a group chat", async () => {
   const { ctx, replies } = makeContext({ jid: "120363111111111111-111@g.us" });
-  const command = disappearCommands.find(item => item.name === "groupjid");
+  const command = groupCommands.find(item => item.name === "groupjid");
   await command.run(ctx);
   assert.match(replies[0], /private DM/);
 });
