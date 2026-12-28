@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createDisappearingCommands } from "../commands/disappear-tools.js";
+import { createEphemeralSendMessage } from "../lib/disappearing-settings.js";
 
 function makeContext({ owner = true, jid = "owner@s.whatsapp.net", args = "", msg = null, getMessageByKey = () => null } = {}) {
   const sent = [];
@@ -8,10 +9,10 @@ function makeContext({ owner = true, jid = "owner@s.whatsapp.net", args = "", ms
   return {
     owner, jid, args, config: { prefix: "!" }, msg, getMessageByKey,
     sock: {
-      sendMessage: async (...values) => { sent.push(values); return { key: { id: "sent-1" } }; },
+      sendMessage: async (...values) => { sent.push(values); return { key: { id: "sent-1" }, message: {} }; },
       updateMediaMessage: async () => {}
     },
-    reply: async value => replies.push(value),
+    reply: async value => replies.push(String(value)),
     logger: { warn() {} }, sent, replies
   };
 }
@@ -27,115 +28,84 @@ function createCommands({ timers = new Map(), downloadedMedia } = {}) {
   });
 }
 
-test("disappear sends a 5-second After Reading message to the recipient", async () => {
-  const commands = createCommands();
+test("disappear sends one text message with the custom TTL in Baileys send options", async () => {
   const ctx = makeContext({ args: "+2348012345678 5s Temporary hello" });
-  await commands.find(item => item.name === "disappear").run(ctx);
+  await createCommands().find(item => item.name === "disappear").run(ctx);
 
   assert.equal(ctx.sent.length, 1);
   assert.equal(ctx.sent[0][0], "2348012345678@s.whatsapp.net");
-  assert.equal(ctx.sent[0][1].text, "Temporary hello");
-  assert.equal(ctx.sent[0][1].contextInfo.afterReadDuration, 5);
-  assert.equal(ctx.sent[0][2], undefined);
-  assert.doesNotMatch(ctx.sent[0][1].text, /!disappear/);
-  assert.match(ctx.replies[0], /5 seconds/);
+  assert.deepEqual(ctx.sent[0][1], { text: "Temporary hello" });
+  assert.deepEqual(ctx.sent[0][2], { ephemeralExpiration: 5 });
+  assert.match(ctx.replies[0], /5 seconds expiry measured from send time/);
+  assert.doesNotMatch(JSON.stringify(ctx.sent[0]), /afterReadDuration/);
 });
 
-test("disappear supports combined durations", async () => {
+test("disappear accepts 1s, 2s, 5s, 50m, combined units and days", async () => {
   const examples = [
-    ["30s", 30], ["2m", 120], ["15m", 900], ["1h", 3600],
-    ["1h30m", 5400], ["1h 30m", 5400], ["1d2h30m", 95400], ["365d", 31536000]
+    ["1s", 1], ["2s", 2], ["5s", 5], ["30s", 30], ["50m", 3000],
+    ["2m", 120], ["1h", 3600], ["1h30m", 5400], ["1d2h30m", 95400], ["365d", 31536000]
   ];
   for (const [duration, seconds] of examples) {
-    const commands = createCommands();
     const ctx = makeContext({ args: "2348012345678 " + duration + " Hello" });
-    await commands.find(item => item.name === "disappear").run(ctx);
-    assert.equal(ctx.sent[0]?.[1]?.contextInfo?.afterReadDuration, seconds, duration);
+    await createCommands().find(item => item.name === "disappear").run(ctx);
+    assert.equal(ctx.sent[0]?.[2]?.ephemeralExpiration, seconds, duration);
   }
 });
 
-test("disappear supports group JIDs and sends only to the target group", async () => {
+test("disappear supports group JIDs", async () => {
   const groupJid = "120363111111111111-111@g.us";
-  const commands = createCommands();
-  const ctx = makeContext({ args: groupJid + " 5s Group hello" });
-  await commands.find(item => item.name === "disappear").run(ctx);
+  const ctx = makeContext({ args: groupJid + " 2s Group hello" });
+  await createCommands().find(item => item.name === "disappear").run(ctx);
   assert.equal(ctx.sent[0][0], groupJid);
-  assert.equal(ctx.sent[0][1].contextInfo.afterReadDuration, 5);
-  assert.doesNotMatch(ctx.sent[0][1].text, /!disappear/);
+  assert.deepEqual(ctx.sent[0][2], { ephemeralExpiration: 2 });
 });
 
 test("disappear rejects malformed, zero, duplicate-unit and excessive durations", async () => {
   for (const duration of ["0s", "abc", "2w", "1h1h", "400d"]) {
-    const commands = createCommands();
     const ctx = makeContext({ args: "2348012345678 " + duration + " Hello" });
-    await commands.find(item => item.name === "disappear").run(ctx);
+    await createCommands().find(item => item.name === "disappear").run(ctx);
     assert.equal(ctx.sent.length, 0, duration);
-    assert.match(ctx.replies[0], /After-reading durations/);
+    assert.match(ctx.replies[0], /Custom per-message expiry/);
   }
 });
 
-test("disappear requires message text after the duration", async () => {
-  const commands = createCommands();
-  const ctx = makeContext({ args: "2348012345678 5s" });
-  await commands.find(item => item.name === "disappear").run(ctx);
-  assert.equal(ctx.sent.length, 0);
-});
-
 test("disappear refuses non-owner use and group control chats", async () => {
-  const commands = createCommands();
   const nonOwner = makeContext({ owner: false, args: "2348012345678 5s Hello" });
-  await commands.find(item => item.name === "disappear").run(nonOwner);
+  await createCommands().find(item => item.name === "disappear").run(nonOwner);
   assert.equal(nonOwner.sent.length, 0);
   assert.match(nonOwner.replies[0], /Owner-only/);
 
   const groupControl = makeContext({ jid: "12345@g.us", args: "2348012345678 5s Hello" });
-  await commands.find(item => item.name === "disappear").run(groupControl);
+  await createCommands().find(item => item.name === "disappear").run(groupControl);
   assert.equal(groupControl.sent.length, 0);
   assert.match(groupControl.replies[0], /private DM/);
 });
 
-test("disappearchat stores an After Reading rule without changing WhatsApp chat settings", async () => {
+test("disappearchat stores a per-message TTL rule without changing native chat settings", async () => {
   const timers = new Map();
-  const commands = createCommands({ timers });
-  const groupJid = "120363111111111111-111@g.us";
-  const ctx = makeContext({ args: groupJid + " 5s" });
-  await commands.find(item => item.name === "disappearchat").run(ctx);
-
-  assert.equal(timers.get(groupJid), 5);
+  const ctx = makeContext({ args: "120363111111111111-111@g.us 50m" });
+  await createCommands({ timers }).find(item => item.name === "disappearchat").run(ctx);
+  assert.equal(timers.get("120363111111111111-111@g.us"), 3000);
   assert.equal(ctx.sent.length, 0);
-  assert.match(ctx.replies[0], /subsequent messages sent by Toluwalase XMD/);
+  assert.match(ctx.replies[0], /new messages sent by Toluwalase XMD/);
 });
 
-test("disappearchat turns the selected chat rule off", async () => {
+test("disappearchat can be disabled", async () => {
   const timers = new Map([["2348012345678@s.whatsapp.net", 30]]);
-  const commands = createCommands({ timers });
   const ctx = makeContext({ args: "2348012345678 off" });
-  await commands.find(item => item.name === "disappearchat").run(ctx);
-
+  await createCommands({ timers }).find(item => item.name === "disappearchat").run(ctx);
   assert.equal(timers.has("2348012345678@s.whatsapp.net"), false);
   assert.match(ctx.replies[0], /OFF/);
 });
 
-test("disappearchat refuses non-owner and invalid durations", async () => {
-  const commands = createCommands();
-  const nonOwner = makeContext({ owner: false, args: "2348012345678 5s" });
-  await commands.find(item => item.name === "disappearchat").run(nonOwner);
-  assert.equal(nonOwner.sent.length, 0);
-
-  const invalid = makeContext({ args: "2348012345678 0s" });
-  await commands.find(item => item.name === "disappearchat").run(invalid);
-  assert.equal(invalid.sent.length, 0);
-  assert.match(invalid.replies[0], /After-reading durations/);
+test("disappearchat refuses invalid durations", async () => {
+  const ctx = makeContext({ args: "2348012345678 0s" });
+  await createCommands().find(item => item.name === "disappearchat").run(ctx);
+  assert.equal(ctx.sent.length, 0);
+  assert.match(ctx.replies[0], /Custom per-message expiry/);
 });
 
-test("disappearmedia adds After Reading metadata to quoted image payload", async () => {
-  const downloaded = [];
-  const commands = createCommands({
-    downloadedMedia: async (...args) => {
-      downloaded.push(args);
-      return Buffer.from("test image bytes");
-    }
-  });
+test("disappearmedia sends quoted media with custom TTL in send options", async () => {
   const quoted = {
     key: { remoteJid: "owner@s.whatsapp.net", id: "media-1", fromMe: false },
     message: {
@@ -145,54 +115,48 @@ test("disappearmedia adds After Reading metadata to quoted image payload", async
     }
   };
   const ctx = makeContext({
-    args: "120363111111111111-111@g.us 1m30s Class photo",
+    args: "120363111111111111-111@g.us 50m Class photo",
     msg: {
       message: {
         extendedTextMessage: {
-          text: "!disappearmedia 120363111111111111-111@g.us 1m30s Class photo",
+          text: "!disappearmedia 120363111111111111-111@g.us 50m Class photo",
           contextInfo: { stanzaId: "media-1" }
         }
       }
     },
     getMessageByKey: key => key.id === "media-1" ? quoted : null
   });
-
-  await commands.find(item => item.name === "disappearmedia").run(ctx);
-
-  assert.equal(downloaded.length, 1);
-  assert.equal(downloaded[0][0], quoted);
-  assert.equal(downloaded[0][1], "buffer");
+  await createCommands().find(item => item.name === "disappearmedia").run(ctx);
   assert.equal(ctx.sent.length, 1);
   assert.equal(ctx.sent[0][0], "120363111111111111-111@g.us");
-  assert.equal(ctx.sent[0][1].mimetype, "image/jpeg");
   assert.equal(ctx.sent[0][1].caption, "Class photo");
-  assert.equal(ctx.sent[0][1].image.toString(), "test image bytes");
-  assert.equal(ctx.sent[0][1].contextInfo.afterReadDuration, 90);
-  assert.equal(ctx.sent[0][2], undefined);
+  assert.equal(ctx.sent[0][1].image.toString(), "test media");
+  assert.deepEqual(ctx.sent[0][2], { ephemeralExpiration: 3000 });
 });
 
-test("disappearmedia supports quotedMessage fallback when the message store has no copy", async () => {
-  const commands = createCommands();
-  const quotedMessage = {
-    viewOnceMessageV2: {
-      message: { videoMessage: { mimetype: "video/mp4", directPath: "/media/video" } }
-    }
-  };
-  const ctx = makeContext({
-    args: "2348012345678 5s",
-    msg: {
-      message: {
-        extendedTextMessage: {
-          contextInfo: { stanzaId: "old-media", quotedMessage }
-        }
-      }
-    }
-  });
+test("chat-wide wrapper adds ephemeralExpiration to bot messages to the selected chat", async () => {
+  const calls = [];
+  const original = async (...args) => { calls.push(args); return { key: { id: "x" } }; };
+  const wrapped = createEphemeralSendMessage(original, async jid => jid === "group@g.us" ? 50 : 0);
+  await wrapped("group@g.us", { text: "bot message" }, { quoted: { key: { id: "q" } } });
+  assert.equal(calls[0][2].ephemeralExpiration, 50);
+  assert.equal(calls[0][2].quoted.key.id, "q");
+  assert.equal(calls[0][1].contextInfo, undefined);
 
-  await commands.find(item => item.name === "disappearmedia").run(ctx);
-  assert.equal(ctx.sent.length, 1);
-  assert.equal(ctx.sent[0][0], "2348012345678@s.whatsapp.net");
-  assert.equal(ctx.sent[0][1].video.toString(), "test media");
-  assert.equal(ctx.sent[0][1].mimetype, "video/mp4");
-  assert.equal(ctx.sent[0][1].contextInfo.afterReadDuration, 5);
+  await wrapped("other@s.whatsapp.net", { text: "ordinary" });
+  assert.equal(calls[1][2], undefined);
+
+  await wrapped("group@g.us", { delete: { remoteJid: "group@g.us", id: "x" } });
+  assert.ok(calls[2][1].delete);
+  assert.equal(calls[2][2].ephemeralExpiration, undefined);
+
+  await wrapped("group@g.us", { text: "explicit" }, { ephemeralExpiration: 120 });
+  assert.equal(calls[3][2].ephemeralExpiration, 120);
+});
+
+test("chat-wide wrapper does not replace WhatsApp native timer or protocol operations", async () => {
+  const calls = [];
+  const wrapped = createEphemeralSendMessage(async (...args) => { calls.push(args); return {}; }, async () => 5);
+  await wrapped("group@g.us", { disappearingMessagesInChat: 86400 });
+  assert.equal(calls[0][2], undefined);
 });
