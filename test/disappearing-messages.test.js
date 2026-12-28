@@ -148,7 +148,7 @@ test("chat-wide wrapper adds ephemeralExpiration to bot messages to the selected
 
   await wrapped("group@g.us", { delete: { remoteJid: "group@g.us", id: "x" } });
   assert.ok(calls[2][1].delete);
-  assert.equal(calls[2][2].ephemeralExpiration, undefined);
+  assert.equal(calls[2][2]?.ephemeralExpiration, undefined);
 
   await wrapped("group@g.us", { text: "explicit" }, { ephemeralExpiration: 120 });
   assert.equal(calls[3][2].ephemeralExpiration, 120);
