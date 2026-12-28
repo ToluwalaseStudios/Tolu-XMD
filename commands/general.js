@@ -108,34 +108,64 @@ const commands = [
     name: "disappeartext",
     aliases: ["dtext"],
     category: "General",
-    description: "Send a message with WhatsApp's native individual disappearing timer (24h, 7d or 90d).",
+    description: "Send text that deletes after your reaction or a custom timer.",
     run: async ctx => {
-      const match = String(ctx.args || "").trim().match(/^(24h|1d|7d|90d)\s+([\s\S]+)$/i);
-      if (!match || !match[2].trim()) {
-        await ctx.reply(
-          "Usage: " + ctx.config.prefix + "disappeartext 24h Your message\n" +
-          "Available timers: 24h, 7d, 90d."
-        );
+      const input = String(ctx.args || "").trim();
+      const reactionMatch = input.match(/^react(?:\s+(\d+)\s*([smh]))?\s+([\s\S]+)$/i);
+      const timerMatch = input.match(/^(\d+)\s*([smh])\s+([\s\S]+)$/i);
+      const match = reactionMatch || timerMatch;
+
+      if (!match || !match[match.length - 1]?.trim()) {
+        await ctx.reply([
+          "Usage:",
+          ctx.config.prefix + "disappeartext react Your message",
+          ctx.config.prefix + "disappeartext react 10m Your message",
+          ctx.config.prefix + "disappeartext 30s Your message",
+          "",
+          "React to the sent message yourself to delete it. Or choose a timer using s (seconds), m (minutes), or h (hours).",
+          "A timer can also be added to react mode as a maximum waiting time."
+        ].join("\n"));
         return;
       }
 
-      const duration = match[1].toLowerCase();
-      const seconds = duration === "24h" || duration === "1d"
-        ? 86400
-        : duration === "7d" ? 604800 : 7776000;
-      const message = match[2].trim();
+      const isReactionMode = Boolean(reactionMatch);
+      const amount = Number(isReactionMode ? reactionMatch[1] : timerMatch[1]);
+      const unit = String(isReactionMode ? reactionMatch[2] : timerMatch[2] || "").toLowerCase();
+      const message = String(match[match.length - 1]).trim();
+      const multipliers = { s: 1000, m: 60000, h: 3600000 };
+      const timeoutMs = amount ? amount * multipliers[unit] : null;
 
-      // Send first using WhatsApp's per-message ephemeral option. Do not
-      // toggle the chat's default disappearing-message setting.
-      await ctx.sock.sendMessage(
-        ctx.jid,
-        { text: message },
-        { ephemeralExpiration: seconds }
-      );
+      if (timeoutMs !== null && (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 30 * 86400000)) {
+        await ctx.reply("Choose a timer from 1 second up to 30 days.");
+        return;
+      }
+      if (isReactionMode && !ctx.trackDisappearingMessage) {
+        await ctx.reply("This runtime does not support reaction-triggered deletion. Please update the bot files.");
+        return;
+      }
 
-      // Only attempt to remove the command if it was sent by this linked
-      // account. WhatsApp may still display its standard deleted-message
-      // notice; deletion is best-effort and never affects the sent message.
+      const sent = await ctx.sock.sendMessage(ctx.jid, { text: message });
+      if (!sent?.key?.id || sent.key.fromMe !== true) {
+        await ctx.reply("The message was sent, but WhatsApp did not return a usable message ID, so automatic deletion could not be registered.");
+        return;
+      }
+
+      if (typeof ctx.trackDisappearingMessage === "function") {
+        ctx.trackDisappearingMessage({
+          jid: ctx.jid,
+          messageKey: sent.key,
+          trigger: isReactionMode ? "reaction" : "timer",
+          timeoutMs
+        });
+      } else if (timeoutMs !== null) {
+        const timer = setTimeout(() => {
+          void ctx.sock.sendMessage(ctx.jid, { delete: sent.key }).catch(error =>
+            ctx.logger?.warn?.({ err: error, messageId: sent.key.id }, "Timed message deletion failed")
+          );
+        }, timeoutMs);
+        timer.unref?.();
+      }
+
       if (ctx.msg?.key?.fromMe === true && ctx.msg?.key?.id) {
         try {
           await ctx.sock.sendMessage(ctx.jid, { delete: ctx.msg.key });
