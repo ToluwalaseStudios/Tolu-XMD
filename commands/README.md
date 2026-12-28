@@ -24,6 +24,18 @@ The public release includes media conversion and profile-picture utilities along
 | Owner Tools | runtime |
 
 
+### Disappearing messages
+
+The owner runs all disappearing controls in a private DM with the bot. The destination chat never receives command text.
+
+- \`!disappear <number|group-JID> <duration> <message>\` sends one After Reading text message.
+- \`!disappearchat <number|group-JID> <duration|off>\` saves or clears a bot-side rule for messages subsequently sent by Toluwalase XMD to that chat.
+- \`!disappearmedia <number|group-JID> <duration> [caption]\` sends replied-to media with an After Reading duration.
+- Durations accept seconds, minutes, hours, days and combinations up to 365 days.
+- Messages carry \`contextInfo.afterReadDuration\`. Recipient WhatsApp support is required; the real Baileys serializer is integration-tested, but recipient-device behaviour has not been live-tested.
+- Chat-wide rules affect bot-sent messages only, not messages independently sent by group members.
+- An after-reaction silent removal mode is not claimed; ordinary revoke can leave a deleted-message notice.
+
 ### Trivia Arena
 
 Trivia is a group-scoped competition system. The bot owner enables or disables each group with `!trivia enable` and `!trivia disable`; members of enabled groups can start a competition with `!trivia start` and stop it with `!trivia stop`, even while the bot is in Private mode. The Private-mode exception is limited to the Trivia command and a restricted Trivia-only `!menu`.
