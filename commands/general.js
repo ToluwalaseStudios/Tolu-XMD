@@ -105,60 +105,6 @@ const commands = [
     }
   },
   {
-    name: "disappear",
-    aliases: ["disappeartext", "dtext", "dms", "fade"],
-    category: "General",
-    description: "Send a message to a chosen chat with a custom expiry timer.",
-    run: async ctx => {
-      if (!ctx.owner) {
-        await ctx.reply("🔒 Only the bot owner can use this command.");
-        return;
-      }
-      if (String(ctx.jid || "").endsWith("@g.us")) {
-        await ctx.reply("For privacy, run this command in your private chat with the bot. The target will receive only the message, not the command.");
-        return;
-      }
-
-      const input = String(ctx.args || "").trim();
-      const match = input.match(/^(\+?\d{8,15})\s+(\d+)\s*([smhd])\s+([\s\S]+)$/i);
-      if (!match || !match[4].trim()) {
-        await ctx.reply([
-          "Usage:",
-          ctx.config.prefix + "disappear <phone-number> <time> <message>",
-          "",
-          "Examples:",
-          ctx.config.prefix + "disappear 2348012345678 30s This will expire in 30 seconds",
-          ctx.config.prefix + "disappear 2348012345678 10m See you soon",
-          ctx.config.prefix + "disappear 2348012345678 2h Temporary message",
-          "",
-          "Time units: s = seconds, m = minutes, h = hours, d = days.",
-          "The command must be sent in your private chat with the bot."
-        ].join("\n"));
-        return;
-      }
-
-      const number = match[1].replace(/\D/g, "");
-      const amount = Number(match[2]);
-      const unit = match[3].toLowerCase();
-      const multipliers = { s: 1, m: 60, h: 3600, d: 86400 };
-      const seconds = amount * multipliers[unit];
-      if (!Number.isSafeInteger(seconds) || seconds < 1 || seconds > 30 * 86400) {
-        await ctx.reply("Choose a custom expiry from 1 second up to 30 days.");
-        return;
-      }
-
-      const targetJid = number + "@s.whatsapp.net";
-      const message = match[4].trim();
-      try {
-        await ctx.sock.sendMessage(targetJid, { text: message }, { ephemeralExpiration: seconds });
-        await ctx.reply("✅ Message sent to +" + number + " with a " + formatDuration(seconds) + " expiry. The command was used only in this private control chat.");
-      } catch (error) {
-        ctx.logger?.warn?.({ err: error, target: targetJid }, "Custom-expiry message send failed");
-        await ctx.reply("❌ WhatsApp could not send that message. Check the number and try again.");
-      }
-    }
-  },
-  {
     name: "ping",
     category: "General",
     description: "Check bot responsiveness and estimated message response time.",
