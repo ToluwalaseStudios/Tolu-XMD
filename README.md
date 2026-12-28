@@ -33,28 +33,28 @@ The prefix defaults to `!`. If you change it, use the new prefix for subsequent 
 
 ## Disappearing messages
 
-All controls are owner-only and are run from the owner's private DM with Toluwalase XMD. Commands are never posted into the target chat.
+All controls are owner-only and are run from the owner's private DM with Toluwalase XMD. The control command is not forwarded to the target chat.
 
 ```text
 !disappear <number|group-JID> <duration> <message>
 !disappear 2348012345678 5s Temporary message
-!disappear 120363000000000000@g.us 1m Group message
+!disappear 120363000000000000@g.us 2s Group message
 
 !disappearchat <number|group-JID> <duration|off>
 !disappearchat 2348012345678 30s
-!disappearchat 120363000000000000@g.us 5s
+!disappearchat 120363000000000000@g.us 50m
 !disappearchat 120363000000000000@g.us off
 
 !disappearmedia <number|group-JID> <duration> [caption]
 ```
 
-- `!disappear` sends one text message carrying WhatsApp's After Reading duration.
-- `!disappearchat` saves a private bot rule for subsequent messages sent by Toluwalase XMD to that DM or group. It does not change the chat's standard disappearing-message setting and does not affect messages sent independently by other group members.
-- `!disappearmedia` re-sends media you reply to in the private control DM, carrying the After Reading duration. The original media must still be available to the bot.
-- Durations accept seconds (`s`), minutes (`m`), hours (`h`) and days (`d`), including combinations such as `1h30m` or `1d 2h`. The accepted range is 1 second to 365 days.
-- Outgoing messages carry WhatsApp's `contextInfo.afterReadDuration` protocol field. The recipient's WhatsApp client must support the After Reading feature; clients without that feature may ignore the field. The real Baileys serializer is covered by an integration test, but recipient-device behaviour has not been live-tested.
-- This feature does not silently erase a message when someone reacts to it. WhatsApp's ordinary remote-revoke action may show a deleted-message notice, so it is not substituted for silent disappearance.
-- No disappearing-message feature can prevent screenshots, forwarding, backups or other copies.
+- `!disappear` sends one text message using Baileys' per-message `ephemeralExpiration` option.
+- `!disappearchat` saves a private bot-side rule. Every later ordinary message sent by Toluwalase XMD to that specific chat receives its own per-message expiration. Other group participants' messages are not affected, and WhatsApp's native chat timer is not changed.
+- `!disappearmedia` re-sends the media you replied to in the private control DM with a per-message expiry. The original media must still be available to the bot.
+- Durations accept seconds (`s`), minutes (`m`), hours (`h`) and days (`d`), including combinations such as `1h30m` and `1d2h`. The parser accepts 1 second through 365 days.
+- The countdown is measured from message-send time, not from when the recipient opens it. Read receipts are not used by this timer.
+- Baileys serializes the requested seconds into `contextInfo.expiration`. WhatsApp's public help pages document the standard chat timers as 24 hours, 7 days and 90 days; they do not guarantee that every WhatsApp client accepts every custom per-message duration. The message expiry has been verified at the Baileys serialization layer, but still needs a live recipient-device test for each client/version.
+- This is not WhatsApp's limited beta "After reading" timer and does not trigger on reactions. A recipient may still preserve content by copying it, taking a screenshot, forwarding it, or backing it up.
 
 Find a group JID privately with `!groupjid <part-of-group-name>`. No command needs to be posted in the group.
 
