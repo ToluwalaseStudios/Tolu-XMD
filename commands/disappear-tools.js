@@ -16,7 +16,7 @@ const DURATION_PART = "(?:\\d+\\s*(?:seconds|second|secs|sec|s|minutes|minute|mi
 const TARGET_PART = "(?:\\+?\\d{8,15}|\\d+(?:-\\d+)*@g\\.us)";
 
 export function parseDisappearingDuration(value) {
-  const compact = String(value || "").toLowerCase().replace(/\\s+/g, "");
+  const compact = String(value || "").toLowerCase().replace(/\s+/g, "");
   if (!compact) return null;
 
   const pattern = /(\d+)(seconds|second|secs|sec|s|minutes|minute|mins|min|m|hours|hour|hrs|hr|h|days|day|d)/g;
@@ -52,11 +52,11 @@ function formatDuration(seconds) {
 
 function parseTarget(value) {
   const raw = String(value || "").trim();
-  if (/^\\+?\\d{8,15}$/.test(raw)) {
-    const number = raw.replace(/\\D/g, "");
+  if (/^\+?\d{8,15}$/.test(raw)) {
+    const number = raw.replace(/\D/g, "");
     return { jid: number + "@s.whatsapp.net", label: "+" + number };
   }
-  if (/^\\d+(?:-\\d+)*@g\\.us$/i.test(raw)) {
+  if (/^\d+(?:-\d+)*@g\.us$/i.test(raw)) {
     return { jid: raw.toLowerCase(), label: "group " + raw.toLowerCase() };
   }
   return null;
