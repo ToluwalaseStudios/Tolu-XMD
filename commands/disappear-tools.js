@@ -38,6 +38,69 @@ function mediaKind(message) {
 
 const commands = [
   {
+    name: "groupjid",
+    aliases: ["groupid", "getgroupjid", "findgroup", "grouplist", "listgroups"],
+    category: "Group Tools",
+    description: "Find WhatsApp group names and JIDs privately from the owner's bot DM.",
+    run: async ctx => {
+      if (!isOwnerDm(ctx)) {
+        await ctx.reply("🔒 Use this owner-only command in your private DM with the bot. It never posts in a group.");
+        return;
+      }
+      if (typeof ctx.sock.groupFetchAllParticipating !== "function") {
+        await ctx.reply("❌ This Baileys connection does not expose group-list retrieval. Update the bot's Baileys runtime before using this command.");
+        return;
+      }
+      try {
+        const groupsByJid = await ctx.sock.groupFetchAllParticipating();
+        const groups = Object.entries(groupsByJid || {})
+          .filter(([jid]) => String(jid).endsWith("@g.us"))
+          .map(([jid, metadata]) => ({
+            jid,
+            name: String(metadata?.subject || metadata?.name || "Unnamed group").trim()
+          }))
+          .sort((a, b) => a.name.localeCompare(b.name));
+        if (!groups.length) {
+          await ctx.reply("No WhatsApp groups were returned for this bot account. Make sure the bot is a member of the group and connected.");
+          return;
+        }
+        const query = String(ctx.args || "").trim().toLowerCase();
+        const matches = query
+          ? groups.filter(group => group.name.toLowerCase().includes(query) || group.jid.toLowerCase() === query)
+          : groups;
+        if (!matches.length) {
+          await ctx.reply("No group matched: " + String(ctx.args || "").trim() + "\nTry part of the group's exact WhatsApp name, or use " + ctx.config.prefix + "groupjid to list the groups.");
+          return;
+        }
+        if (query && matches.length === 1) {
+          const group = matches[0];
+          await ctx.reply("╭━━〔 🔎 GROUP FOUND 〕━━┈⊷\n┃ Name: " + group.name + "\n┃ Group JID:\n" + group.jid + "\n╰━━━━━━━━━━━━━━━━━━⬣\nUse privately: " + ctx.config.prefix + "disappearchat " + group.jid + " 1d");
+          return;
+        }
+        const shown = matches.slice(0, 35);
+        const lines = shown.map((group, index) => (index + 1) + ". " + group.name + "\n   " + group.jid);
+        const header = query ? "🔎 *Matching groups (" + matches.length + ")*\n" : "📋 *Groups this bot belongs to (" + groups.length + ")*\n";
+        const suffix = matches.length > shown.length
+          ? "\n…and " + (matches.length - shown.length) + " more. Search by part of a group name to narrow the list."
+          : "\n\nSearch one group by name: " + ctx.config.prefix + "groupjid <group name>";
+        let message = header;
+        for (const line of lines) {
+          if (message.length + line.length + 2 > 3300) {
+            await ctx.reply(message.trim());
+            message = header;
+          }
+          message += line + "\n";
+        }
+        if (message.trim() !== header.trim()) await ctx.reply(message.trim());
+        if (matches.length > shown.length) await ctx.reply(suffix.trim());
+      } catch (error) {
+        ctx.logger?.warn?.({ err: error }, "Private group JID lookup failed");
+        await ctx.reply("❌ Could not retrieve the bot's group list. Check that WhatsApp is connected and try again.");
+      }
+    }
+  },
+
+  {
     name: "disappearchat",
     aliases: ["chatdisappear", "disappearall"],
     category: PREFIX_CATEGORY,
@@ -47,13 +110,15 @@ const commands = [
         await ctx.reply("🔒 Use this owner-only command in your private DM with the bot.");
         return;
       }
-      const match = String(ctx.args || "").trim().match(/^(\+?\d{8,15})\s+(off|\d+\s*[smhd])$/i);
+      const match = String(ctx.args || "").trim().match(/^((?:\+?\d{8,15})|(?:[\d-]+@g\.us))\s+(off|\d+\s*[smhd])$/i);
       if (!match) {
-        await ctx.reply("Usage: " + ctx.config.prefix + "disappearchat <phone-number> <time|off>\nExample: " + ctx.config.prefix + "disappearchat 2348012345678 30m\nUse off to disable the chat timer. Time: s, m, h, d (up to 30 days).");
+        await ctx.reply("Usage: " + ctx.config.prefix + "disappearchat <phone-number|group-JID> <time|off>\nExamples: " + ctx.config.prefix + "disappearchat 2348012345678 30m\n" + ctx.config.prefix + "disappearchat 120363000000000000@g.us 1d\nUse off to disable the chat timer. Time: s, m, h, d (up to 30 days). Find a group JID privately with " + ctx.config.prefix + "groupjid.");
         return;
       }
-      const number = match[1].replace(/\D/g, "");
-      const target = number + "@s.whatsapp.net";
+      const destination = match[1].toLowerCase();
+      const isGroup = destination.endsWith("@g.us");
+      const number = destination.replace(/\D/g, "");
+      const target = isGroup ? destination : number + "@s.whatsapp.net";
       const seconds = /^off$/i.test(match[2]) ? false : parseDuration(match[2]);
       if (seconds === null) {
         await ctx.reply("Choose 1 second to 30 days, or use off.");
@@ -61,7 +126,7 @@ const commands = [
       }
       try {
         await ctx.sock.sendMessage(target, { disappearingMessagesInChat: seconds });
-        await ctx.reply("✅ Chat disappearing messages " + (seconds === false ? "turned off" : "set to " + formatDuration(seconds)) + " for +" + number + ". This setting applies to messages in that chat, subject to WhatsApp support and recipient chat settings.");
+        await ctx.reply("✅ Chat disappearing messages " + (seconds === false ? "turned off" : "set to " + formatDuration(seconds)) + " for " + (isGroup ? "group " + target : "+" + number) + ". This is a WhatsApp chat-wide setting; supported timer choices may be limited by WhatsApp.");
       } catch (error) {
         ctx.logger?.warn?.({ err: error, target }, "Chat disappearing timer update failed");
         await ctx.reply("❌ WhatsApp could not update that chat's disappearing-message setting.");
