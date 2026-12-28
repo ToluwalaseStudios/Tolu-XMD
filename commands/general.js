@@ -105,6 +105,47 @@ const commands = [
     }
   },
   {
+    name: "disappeartext",
+    aliases: ["dtext"],
+    category: "General",
+    description: "Send a message with WhatsApp's native individual disappearing timer (24h, 7d or 90d).",
+    run: async ctx => {
+      const match = String(ctx.args || "").trim().match(/^(24h|1d|7d|90d)\\s+([\\s\\S]+)$/i);
+      if (!match || !match[2].trim()) {
+        await ctx.reply(
+          "Usage: " + ctx.config.prefix + "disappeartext 24h Your message\\n" +
+          "Available timers: 24h, 7d, 90d."
+        );
+        return;
+      }
+
+      const duration = match[1].toLowerCase();
+      const seconds = duration === "24h" || duration === "1d"
+        ? 86400
+        : duration === "7d" ? 604800 : 7776000;
+      const message = match[2].trim();
+
+      // Send first using WhatsApp's per-message ephemeral option. Do not
+      // toggle the chat's default disappearing-message setting.
+      await ctx.sock.sendMessage(
+        ctx.jid,
+        { text: message },
+        { ephemeralExpiration: seconds }
+      );
+
+      // Only attempt to remove the command if it was sent by this linked
+      // account. WhatsApp may still display its standard deleted-message
+      // notice; deletion is best-effort and never affects the sent message.
+      if (ctx.msg?.key?.fromMe === true && ctx.msg?.key?.id) {
+        try {
+          await ctx.sock.sendMessage(ctx.jid, { delete: ctx.msg.key });
+        } catch (error) {
+          ctx.logger?.debug?.({ err: error }, "Could not remove disappeartext command message");
+        }
+      }
+    }
+  },
+  {
     name: "ping",
     category: "General",
     description: "Check bot responsiveness and estimated message response time.",
