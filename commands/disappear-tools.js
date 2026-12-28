@@ -25,7 +25,7 @@ function isOwnerDm(ctx) {
 }
 
 function normalizeJid(value) {
-  return String(value || "").trim().toLowerCase().replace(/^\d+:\d+@/, "");
+  return String(value || "").trim().toLowerCase().replace(/:\d+@/, "@");
 }
 
 function mediaKind(message) {
