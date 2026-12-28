@@ -1,21 +1,26 @@
 import { downloadMediaMessage } from "@whiskeysockets/baileys";
 
 const CATEGORY = "Disappearing";
-const DURATIONS = Object.freeze({
-  "24h": 86400,
-  "1d": 86400,
-  "7d": 604800,
-  "90d": 7776000
-});
+const MAX_DURATION_SECONDS = 365 * 24 * 60 * 60;
 
 function parseDuration(value) {
-  return DURATIONS[String(value || "").trim().toLowerCase()] ?? null;
+  const match = String(value || "").trim().toLowerCase().match(/^(||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)d+)||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)s*(s|sec|secs|second|seconds|m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days)$/);
+  if (!match) return null;
+  const amount = Number(match[1]);
+  const unit = match[2];
+  const multiplier = ["s", "sec", "secs", "second", "seconds"].includes(unit) ? 1
+    : ["m", "min", "mins", "minute", "minutes"].includes(unit) ? 60
+    : ["h", "hr", "hrs", "hour", "hours"].includes(unit) ? 3600
+    : 86400;
+  const seconds = amount * multiplier;
+  return Number.isSafeInteger(seconds) && seconds >= 1 && seconds <= MAX_DURATION_SECONDS ? seconds : null;
 }
 
 function formatDuration(seconds) {
-  return seconds === 86400 ? "24 hours" :
-    seconds === 604800 ? "7 days" :
-    seconds === 7776000 ? "90 days" : "unknown duration";
+  if (seconds % 86400 === 0) return (seconds / 86400) + " day(s)";
+  if (seconds % 3600 === 0) return (seconds / 3600) + " hour(s)";
+  if (seconds % 60 === 0) return (seconds / 60) + " minute(s)";
+  return seconds + " second(s)";
 }
 
 function isOwnerDm(ctx) {
@@ -25,7 +30,7 @@ function isOwnerDm(ctx) {
 }
 
 function normalizeJid(value) {
-  return String(value || "").trim().toLowerCase().replace(/:\d+@/, "@");
+  return String(value || "").trim().toLowerCase().replace(/:||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)d+@/, "@");
 }
 
 function mediaKind(message) {
@@ -49,8 +54,10 @@ function botIsGroupAdmin(metadata, sock) {
 }
 
 function durationHelp(prefix) {
-  return "Supported WhatsApp timers are 24h, 7d and 90d. Custom seconds/minutes are not supported reliably by WhatsApp.\n" +
-    "Use: " + prefix + "disappear <phone-number> <24h|7d|90d> <message>";
+  return "Custom durations: 5s, 30s, 2m, 15m, 1h, 6h, 1d (maximum 365 days).||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)n" +
+    "Examples:||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)n" + prefix + "disappear 2348012345678 5s Temporary message||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)n" +
+    prefix + "disappearchat 2348012345678 5s||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)n" +
+    prefix + "disappearmedia 2348012345678 30s";
 }
 
 const commands = [
@@ -58,26 +65,26 @@ const commands = [
     name: "disappear",
     aliases: ["disappeartext", "dtext", "dms", "fade"],
     category: CATEGORY,
-    description: "Send one text message using a WhatsApp-supported disappearing timer.",
+    description: "Send one text message using a custom disappearing timer.",
     run: async ctx => {
       if (!isOwnerDm(ctx)) {
         await ctx.reply("🔒 Owner-only. Run this command in your private DM with the bot.");
         return;
       }
       const input = String(ctx.args || "").trim();
-      const match = input.match(/^(\+?\d{8,15})\s+(24h|1d|7d|90d)\s+([\s\S]+)$/i);
+      const match = input.match(/^(||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)+?||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)d{8,15})||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)s+(||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)d+||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)s*(?:s|sec|secs|second|seconds|m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days))||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)s+([||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)s||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)S]+)$/i);
       if (!match || !match[3].trim()) {
         await ctx.reply(durationHelp(ctx.config.prefix) +
-          "\nExamples:\n" + ctx.config.prefix + "disappear 2348012345678 24h Temporary message\n" +
+          "||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)nExamples:||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)n" + ctx.config.prefix + "disappear 2348012345678 24h Temporary message||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)n" +
           ctx.config.prefix + "disappear 2348012345678 7d Another message");
         return;
       }
-      const number = match[1].replace(/\D/g, "");
+      const number = match[1].replace(/||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)D/g, "");
       const seconds = parseDuration(match[2]);
       const target = number + "@s.whatsapp.net";
       try {
         await ctx.sock.sendMessage(target, { text: match[3].trim() }, { ephemeralExpiration: seconds });
-        await ctx.reply("✅ Sent to +" + number + " using WhatsApp's " + formatDuration(seconds) +
+        await ctx.reply("✅ Sent to +" + number + " using custom " + formatDuration(seconds) +
           " disappearing-message timer. The command stayed in this private control chat.");
       } catch (error) {
         ctx.logger?.warn?.({ err: error, target }, "Disappearing text send failed");
@@ -95,16 +102,16 @@ const commands = [
         await ctx.reply("🔒 Owner-only. Run this command in your private DM with the bot.");
         return;
       }
-      const match = String(ctx.args || "").trim().match(/^((?:\+?\d{8,15})|(?:[\d-]+@g\.us))\s+(off|24h|1d|7d|90d)$/i);
+      const match = String(ctx.args || "").trim().match(/^((?:||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)+?||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)d{8,15})|(?:[||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)d-]+@g||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d).us))||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)s+(off|24h|1d|7d|||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d))$/i);
       if (!match) {
-        await ctx.reply("Usage: " + ctx.config.prefix + "disappearchat <phone-number|group-JID> <24h|7d|90d|off>\n" +
-          "For groups, the bot must be a group admin. Find the JID privately with " + ctx.config.prefix + "groupjid.\n" +
-          "WhatsApp-supported timers: 24h, 7d, 90d.");
+        await ctx.reply("Usage: " + ctx.config.prefix + "disappearchat <phone-number|group-JID> <24h|7d|||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)|off>||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)n" +
+          "For groups, the bot must be a group admin. Find the JID privately with " + ctx.config.prefix + "groupjid.||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)n" +
+          "WhatsApp-supported timers: 24h, 7d, ||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d).");
         return;
       }
       const destination = match[1].toLowerCase();
       const isGroup = destination.endsWith("@g.us");
-      const number = destination.replace(/\D/g, "");
+      const number = destination.replace(/||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)D/g, "");
       const target = isGroup ? destination : number + "@s.whatsapp.net";
       const seconds = /^off$/i.test(match[2]) ? false : parseDuration(match[2]);
       try {
@@ -129,17 +136,17 @@ const commands = [
     name: "disappearmedia",
     aliases: ["fade-media", "dmedia"],
     category: CATEGORY,
-    description: "Send replied-to photo, video, audio, document or sticker using a WhatsApp-supported disappearing timer.",
+    description: "Send replied-to photo, video, audio, document or sticker using a custom disappearing timer.",
     run: async ctx => {
       if (!isOwnerDm(ctx)) {
         await ctx.reply("🔒 Owner-only. Run this command in your private DM with the bot.");
         return;
       }
-      const match = String(ctx.args || "").trim().match(/^(\+?\d{8,15})\s+(24h|1d|7d|90d)(?:\s+([\s\S]*))?$/i);
+      const match = String(ctx.args || "").trim().match(/^(||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)+?||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)d{8,15})||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)s+(24h|1d|7d|||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d))(?:||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)s+([||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)s||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)S]*))?$/i);
       if (!match) {
-        await ctx.reply("Reply to media in this private bot chat, then use:\n" +
-          ctx.config.prefix + "disappearmedia <phone-number> <24h|7d|90d> [caption]\n" +
-          "WhatsApp-supported timers: 24h, 7d, 90d.");
+        await ctx.reply("Reply to media in this private bot chat, then use:||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)n" +
+          ctx.config.prefix + "disappearmedia <phone-number> <24h|7d|||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)> [caption]||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)n" +
+          "WhatsApp-supported timers: 24h, 7d, ||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d).");
         return;
       }
       const seconds = parseDuration(match[2]);
@@ -155,7 +162,7 @@ const commands = [
         await ctx.reply("❌ Reply to a photo, video, audio, document or sticker in this DM. The original media must still be available to the bot.");
         return;
       }
-      const number = match[1].replace(/\D/g, "");
+      const number = match[1].replace(/||\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)d+|\\d+\\s*(?:s|m|h|d)|\\d+\\s*(?:s|m|h|d)s*(?:s|m|h|d)D/g, "");
       const target = number + "@s.whatsapp.net";
       const [kind, metadata] = found;
       try {
@@ -171,7 +178,7 @@ const commands = [
         else if (kind === "documentMessage") payload = { document: buffer, mimetype: metadata.mimetype, fileName: metadata.fileName || "document", ...(caption ? { caption } : {}) };
         else payload = { sticker: buffer };
         await ctx.sock.sendMessage(target, payload, { ephemeralExpiration: seconds });
-        await ctx.reply("✅ Media sent to +" + number + " using WhatsApp's " + formatDuration(seconds) +
+        await ctx.reply("✅ Media sent to +" + number + " using custom " + formatDuration(seconds) +
           " disappearing-message timer. The command and control-chat original were not forwarded.");
       } catch (error) {
         ctx.logger?.warn?.({ err: error, target }, "Disappearing media send failed");
