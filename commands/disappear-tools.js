@@ -60,8 +60,6 @@ function durationHelp(prefix) {
     prefix + "disappearmedia 2348012345678 30s";
 }
 
-const durationPattern = String.raw\`\d+\s*(?:s|sec|secs|second|seconds|m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days)\`;
-
 const commands = [
   {
     name: "disappear",
@@ -74,7 +72,7 @@ const commands = [
         return;
       }
       const input = String(ctx.args || "").trim();
-      const match = input.match(new RegExp("^(\+?\\d{8,15})\\s+(" + durationPattern + ")\\s+([\\s\\S]+)$", "i"));
+      const match = input.match(/^(\+?\d{8,15})\s+(\d+\s*(?:s|sec|secs|second|seconds|m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days))\s+([\s\S]+)$/i);
       const seconds = match ? parseDuration(match[2]) : null;
       if (!match || !seconds || !match[3].trim()) {
         await ctx.reply(durationHelp(ctx.config.prefix));
@@ -102,7 +100,7 @@ const commands = [
         await ctx.reply("🔒 Owner-only. Run this command in your private DM with the bot.");
         return;
       }
-      const match = String(ctx.args || "").trim().match(new RegExp("^((?:\+?\\d{8,15})|(?:[\\d-]+@g\\.us))\\s+(off|" + durationPattern + ")$", "i"));
+      const match = String(ctx.args || "").trim().match(/^((?:\+?\d{8,15})|(?:[\d-]+@g\.us))\s+(off|\d+\s*(?:s|sec|secs|second|seconds|m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days))$/i);
       if (!match) {
         await ctx.reply("Usage: " + ctx.config.prefix + "disappearchat <phone-number|group-JID> <5s|30s|2m|1h|1d|off>\n" +
           "For groups, the bot must be a group admin. Find the JID privately with " + ctx.config.prefix + "groupjid.\n" +
@@ -146,7 +144,7 @@ const commands = [
         await ctx.reply("🔒 Owner-only. Run this command in your private DM with the bot.");
         return;
       }
-      const match = String(ctx.args || "").trim().match(new RegExp("^(\+?\\d{8,15})\\s+(" + durationPattern + ")(?:\\s+([\\s\\S]*))?$", "i"));
+      const match = String(ctx.args || "").trim().match(/^(\+?\d{8,15})\s+(\d+\s*(?:s|sec|secs|second|seconds|m|min|mins|minute|minutes|h|hr|hrs|hour|hours|d|day|days))(?:\s+([\s\S]*))?$/i);
       const seconds = match ? parseDuration(match[2]) : null;
       if (!match || !seconds) {
         await ctx.reply("Reply to media in this private bot chat, then use:\n" +
