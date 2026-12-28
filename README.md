@@ -33,27 +33,29 @@ The prefix defaults to `!`. If you change it, use the new prefix for subsequent 
 
 ## Disappearing messages
 
-All three controls are owner-only and are run from the owner's private DM with Toluwalase XMD. The command itself stays in that control chat.
+All controls are owner-only and are run from the owner's private DM with Toluwalase XMD. Commands are never posted into the target chat.
 
 ```text
-!disappear <phone-number> <duration> <message>
+!disappear <number|group-JID> <duration> <message>
 !disappear 2348012345678 5s Temporary message
+!disappear 120363000000000000@g.us 1m Group message
 
-!disappearchat <phone-number|group-JID> <duration|off>
+!disappearchat <number|group-JID> <duration|off>
 !disappearchat 2348012345678 30s
 !disappearchat 120363000000000000@g.us 5s
 !disappearchat 120363000000000000@g.us off
 
-!disappearmedia <phone-number> <duration> [caption]
+!disappearmedia <number|group-JID> <duration> [caption]
 ```
 
-- `!disappear` sends one text message with WhatsApp's native per-message expiry.
-- `!disappearchat` changes the native timer for the entire selected chat. For groups, Toluwalase XMD must be a group admin and group permissions must allow the change.
-- `!disappearmedia` forwards media that you reply to in the private control DM, with a native per-message expiry.
-- Custom durations accept seconds (s), minutes (m), hours (h) and days (d), from 1 second up to 365 days. The bot passes the requested number of seconds to WhatsApp's disappearing-message protocol. Actual expiry on recipient devices must be verified with a test chat/client before relying on it.
-- WhatsApp controls actual expiry behaviour. These features cannot guarantee protection against screenshots, saving, forwarding or other copies.
+- `!disappear` sends one individually timed text message.
+- `!disappearchat` sets or disables the disappearing-message timer for all new messages in the selected chat. The bot must be a group admin when changing a group timer.
+- `!disappearmedia` re-sends media that you reply to in the private control DM, with an individual timer. The original media must still be available to the bot.
+- Durations accept seconds (`s`), minutes (`m`), hours (`h`) and days (`d`), including combinations such as `1h30m` or `1d 2h`. The accepted range is 1 second to 365 days.
+- These commands use WhatsApp's disappearing-message protocol, not message revocation. Expiration is based on the message's timer metadata; this integration does not start a new timer on first read or silently revoke a message after a reaction.
+- Actual expiry still depends on WhatsApp and the recipient's client. No disappearing-message feature can prevent screenshots, forwarding, backups or other copies.
 
-Find a group JID privately with `!groupjid <part-of-group-name>`; no command needs to be posted in the group.
+Find a group JID privately with `!groupjid <part-of-group-name>`. No command needs to be posted in the group.
 
 ## Persistent storage
 
@@ -73,27 +75,18 @@ delete the WhatsApp authentication/session directory when restarting or redeploy
 Bot name: **Toluwalase-XMD**
 Publisher: **Toluwalase Studios**
 
-### Additional disappearing-message controls
+### Additional disappearing-message examples
 
-All three controls below are owner-only and are run from the owner's private DM with Toluwalase XMD. The command itself stays in that control chat.
+The same private controls work with either a phone number or a group JID. For example:
 
 ```text
-!disappearchat <phone-number> <time|off>
-!disappearchat 2348012345678 30s
+!disappear 2348012345678 1h30m Temporary message
+!disappearchat 2348012345678 1d2h
 !disappearchat 2348012345678 off
-```
-
-This changes the selected chat's WhatsApp disappearing-message setting. Use `s`, `m`, `h`, or `d` for a custom duration (up to 365 days), or `off` to disable it.
-
-For media, send or keep the photo, video, audio, document, or sticker in the owner's control DM, reply directly to that media, then run:
-
-```text
-!disappearmedia <phone-number> <time> [caption]
 !disappearmedia 2348012345678 5m Temporary photo
 ```
 
-The bot re-sends the replied-to media to the chosen recipient with a per-message expiry. The original media must still be available to the bot for download. The existing `!disappear <phone-number> <time> <message>` command continues to provide a separate custom timer for each individual text message, so different recipients can use different durations.
-
+For media, reply to the photo, video, audio, document or sticker in the owner's control DM before issuing the command.
 
 ## Private group JID lookup and group disappearing timer
 
