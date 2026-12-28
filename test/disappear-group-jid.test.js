@@ -33,7 +33,7 @@ test("groupjid searches groups privately and returns matching JID", async () => 
   await groupCommands.find(item => item.name === "groupjid").run(ctx);
   assert.equal(replies.length, 1);
   assert.match(replies[0], /UI Biology Class/);
-  assert.match(replies[0], /120363111111111111-111@g\\.us/);
+  assert.match(replies[0], /120363111111111111-111@g\.us/);
   assert.equal(sent.length, 0);
 });
 
