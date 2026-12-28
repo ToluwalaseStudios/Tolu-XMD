@@ -8,7 +8,8 @@ const DURATION_UNIT_SECONDS = Object.freeze({
   h: 3600, hr: 3600, hrs: 3600, hour: 3600, hours: 3600,
   d: 86400, day: 86400, days: 86400
 });
-const DURATION_PART = String.raw\`(?:\d+\s*(?:seconds|second|secs|sec|s|minutes|minute|mins|min|m|hours|hour|hrs|hr|h|days|day|d)\s*)+\`;
+const DURATION_PART = "(?:\\d+\\s*(?:seconds|second|secs|sec|s|minutes|minute|mins|min|m|hours|hour|hrs|hr|h|days|day|d)\\s*)+";
+const TARGET_PART = "(?:\\+?\\d{8,15}|\\d+(?:-\\d+)?@g\\.us)";
 
 function parseDuration(value) {
   const compact = String(value || "").toLowerCase().replace(/\s+/g, "");
@@ -127,7 +128,7 @@ const commands = [
         await ctx.reply("🔒 Owner-only. Run this command in your private DM with the bot.");
         return;
       }
-      const match = String(ctx.args || "").trim().match(new RegExp("^(" + String.raw\`(?:\\+?\\d{8,15}|\\d+(?:-\\d+)?@g\\.us)\` + ")\\s+(" + DURATION_PART + ")\\s+([\\s\\S]+)$", "i"));
+      const match = String(ctx.args || "").trim().match(new RegExp("^(" + TARGET_PART + ")\\s+(" + DURATION_PART + ")(?:\\s+([\\s\\S]*))?$", "i"));
       const target = match ? parseTarget(match[1]) : null;
       const seconds = match ? parseDuration(match[2]) : null;
       if (!match || !target || !seconds || !match[3].trim()) {
@@ -154,7 +155,7 @@ const commands = [
         await ctx.reply("🔒 Owner-only. Run this command in your private DM with the bot.");
         return;
       }
-      const match = String(ctx.args || "").trim().match(new RegExp("^(" + String.raw\`(?:\\+?\\d{8,15}|\\d+(?:-\\d+)?@g\\.us)\` + ")\\s+(off|" + DURATION_PART + ")$", "i"));
+      const match = String(ctx.args || "").trim().match(new RegExp("^(" + TARGET_PART + ")\\s+(off|" + DURATION_PART + ")$", "i"));
       const target = match ? parseTarget(match[1]) : null;
       if (!match || !target) {
         await ctx.reply("Usage: " + ctx.config.prefix + "disappearchat <number|group-JID> <duration|off>\n" + durationHelp(ctx.config.prefix));
@@ -192,7 +193,7 @@ const commands = [
         await ctx.reply("🔒 Owner-only. Run this command in your private DM with the bot.");
         return;
       }
-      const match = String(ctx.args || "").trim().match(new RegExp("^(" + String.raw\`(?:\\+?\\d{8,15}|\\d+(?:-\\d+)?@g\\.us)\` + ")\\s+(" + DURATION_PART + ")(?:\\s+([\\s\\S]*))?$", "i"));
+      const match = String(ctx.args || "").trim().match(new RegExp("^(" + TARGET_PART + ")\\s+(" + DURATION_PART + ")(?:\\s+([\\s\\S]*))?$", "i"));
       const target = match ? parseTarget(match[1]) : null;
       const seconds = match ? parseDuration(match[2]) : null;
       if (!match || !target || !seconds) {
