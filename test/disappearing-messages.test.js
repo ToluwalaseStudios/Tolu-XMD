@@ -1,41 +1,62 @@
 import test from "node:test";
 import assert from "node:assert/strict";
-import { createDisappearingMessageManager } from "../lib/disappearing-messages.js";
+import commands from "../commands/general.js";
 
-test("only the linked account's own reaction deletes a tracked outgoing message", async () => {
-  const manager = createDisappearingMessageManager();
-  const calls = [];
-  const sock = { sendMessage: async (...args) => calls.push(args) };
-  const messageKey = { remoteJid: "chat@s.whatsapp.net", id: "out-1", fromMe: true };
-  manager.register({ jid: messageKey.remoteJid, messageKey, trigger: "reaction", sock });
+const command = commands.find(item => item.name === "disappear");
 
-  assert.equal(await manager.handleReaction({
-    key: messageKey,
-    reaction: { key: { fromMe: false, id: "incoming-reaction" }, text: "👍" }
-  }, sock), false);
-  assert.equal(manager.size, 1);
+function makeContext({ owner = true, jid = "owner@s.whatsapp.net", args = "" } = {}) {
+  const sent = [];
+  const replies = [];
+  return {
+    owner,
+    jid,
+    args,
+    config: { prefix: "!" },
+    sock: { sendMessage: async (...values) => { sent.push(values); return { key: { id: "sent-1" } }; } },
+    reply: async value => replies.push(value),
+    logger: { warn() {} },
+    sent,
+    replies
+  };
+}
 
-  assert.equal(await manager.handleReaction({
-    key: messageKey,
-    reaction: { key: { fromMe: true, id: "own-reaction" }, text: "👍" }
-  }, sock), true);
-  assert.equal(manager.size, 0);
-  assert.deepEqual(calls, [[messageKey.remoteJid, { delete: messageKey }]]);
+test("custom expiry sends only the requested message to the target with Baileys ephemeralExpiration", async () => {
+  const ctx = makeContext({ args: "+2348012345678 30s Temporary hello" });
+  await command.run(ctx);
+  assert.deepEqual(ctx.sent, [[
+    "2348012345678@s.whatsapp.net",
+    { text: "Temporary hello" },
+    { ephemeralExpiration: 30 }
+  ]]);
+  assert.equal(ctx.replies.length, 1);
+  assert.match(ctx.replies[0], /30s expiry/);
+  assert.doesNotMatch(ctx.sent[0][1].text, /!disappear/);
 });
 
-test("timer registration validates duration and clears pending entries after deletion", async () => {
-  const manager = createDisappearingMessageManager();
-  const calls = [];
-  const sock = { sendMessage: async (...args) => calls.push(args) };
-  const messageKey = { remoteJid: "chat@s.whatsapp.net", id: "out-2", fromMe: true };
-  assert.throws(() => manager.register({
-    jid: messageKey.remoteJid, messageKey, trigger: "timer", timeoutMs: 10, sock
-  }), /between 1 second and 30 days/);
-  manager.register({
-    jid: messageKey.remoteJid, messageKey, trigger: "timer", timeoutMs: 1000, sock
-  });
-  assert.equal(manager.size, 1);
-  await new Promise(resolve => setTimeout(resolve, 1100));
-  assert.equal(manager.size, 0);
-  assert.equal(calls.length, 1);
+test("command refuses non-owner use", async () => {
+  const ctx = makeContext({ owner: false, args: "2348012345678 30s Hello" });
+  await command.run(ctx);
+  assert.equal(ctx.sent.length, 0);
+  assert.match(ctx.replies[0], /Only the bot owner/);
+});
+
+test("command refuses group control chats so command text stays out of target groups", async () => {
+  const ctx = makeContext({ jid: "12345@g.us", args: "2348012345678 30s Hello" });
+  await command.run(ctx);
+  assert.equal(ctx.sent.length, 0);
+  assert.match(ctx.replies[0], /private chat/);
+});
+
+test("custom expiry validates the 1-second to 30-day range", async () => {
+  for (const args of [
+    "2348012345678 0s Hello",
+    "2348012345678 31d Hello",
+    "2348012345678 10x Hello",
+    "2348012345678 10m"
+  ]) {
+    const ctx = makeContext({ args });
+    await command.run(ctx);
+    assert.equal(ctx.sent.length, 0);
+    assert.equal(ctx.replies.length, 1);
+  }
 });
