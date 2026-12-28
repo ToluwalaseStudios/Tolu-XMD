@@ -49,6 +49,13 @@ test("menu contains each configured section in order and omits command descripti
     index === 0 || positions[index - 1] < position
   ));
   assert.ok(menu.includes(config.prefix + "menu"));
+  const disappearingSectionStart = menu.indexOf("👻 ⏳ DISAPPEARING MESSAGES");
+  const generalSectionStart = menu.indexOf("🎄 🏠 GENERAL");
+  const disappearingSection = menu.slice(disappearingSectionStart, generalSectionStart);
+  for (const name of ["disappear", "disappearchat", "disappearmedia"]) {
+    assert.ok(disappearingSection.includes(config.prefix + name), "Disappearing Messages section is missing !" + name);
+  }
+  assert.equal(menu.slice(generalSectionStart, menu.indexOf("╭━━〔", generalSectionStart + 1)).includes(config.prefix + "disappear"), false);
   assert.ok(menu.includes(config.prefix + "mode"));
   assert.ok(menu.includes(config.prefix + "react"));
   const reactCommand = commands.find(command => command.name === "react");
