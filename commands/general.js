@@ -105,73 +105,56 @@ const commands = [
     }
   },
   {
-    name: "disappeartext",
-    aliases: ["dtext"],
+    name: "disappear",
+    aliases: ["disappeartext", "dtext", "dms", "fade"],
     category: "General",
-    description: "Send text that deletes after your reaction or a custom timer.",
+    description: "Send a message to a chosen chat with a custom expiry timer.",
     run: async ctx => {
-      const input = String(ctx.args || "").trim();
-      const reactionMatch = input.match(/^react(?:\s+(\d+)\s*([smh]))?\s+([\s\S]+)$/i);
-      const timerMatch = input.match(/^(\d+)\s*([smh])\s+([\s\S]+)$/i);
-      const match = reactionMatch || timerMatch;
+      if (!ctx.owner) {
+        await ctx.reply("🔒 Only the bot owner can use this command.");
+        return;
+      }
+      if (String(ctx.jid || "").endsWith("@g.us")) {
+        await ctx.reply("For privacy, run this command in your private chat with the bot. The target will receive only the message, not the command.");
+        return;
+      }
 
-      if (!match || !match[match.length - 1]?.trim()) {
+      const input = String(ctx.args || "").trim();
+      const match = input.match(/^(\\+?\\d{8,15})\\s+(\\d+)\\s*([smhd])\\s+([\\s\\S]+)$/i);
+      if (!match || !match[4].trim()) {
         await ctx.reply([
           "Usage:",
-          ctx.config.prefix + "disappeartext react Your message",
-          ctx.config.prefix + "disappeartext react 10m Your message",
-          ctx.config.prefix + "disappeartext 30s Your message",
+          ctx.config.prefix + "disappear <phone-number> <time> <message>",
           "",
-          "React to the sent message yourself to delete it. Or choose a timer using s (seconds), m (minutes), or h (hours).",
-          "A timer can also be added to react mode as a maximum waiting time."
-        ].join("\n"));
+          "Examples:",
+          ctx.config.prefix + "disappear 2348012345678 30s This will expire in 30 seconds",
+          ctx.config.prefix + "disappear 2348012345678 10m See you soon",
+          ctx.config.prefix + "disappear 2348012345678 2h Temporary message",
+          "",
+          "Time units: s = seconds, m = minutes, h = hours, d = days.",
+          "The command must be sent in your private chat with the bot."
+        ].join("\\n"));
         return;
       }
 
-      const isReactionMode = Boolean(reactionMatch);
-      const amount = Number(isReactionMode ? reactionMatch[1] : timerMatch[1]);
-      const unit = String(isReactionMode ? reactionMatch[2] : timerMatch[2] || "").toLowerCase();
-      const message = String(match[match.length - 1]).trim();
-      const multipliers = { s: 1000, m: 60000, h: 3600000 };
-      const timeoutMs = amount ? amount * multipliers[unit] : null;
-
-      if (timeoutMs !== null && (!Number.isSafeInteger(timeoutMs) || timeoutMs < 1000 || timeoutMs > 30 * 86400000)) {
-        await ctx.reply("Choose a timer from 1 second up to 30 days.");
-        return;
-      }
-      if (isReactionMode && !ctx.trackDisappearingMessage) {
-        await ctx.reply("This runtime does not support reaction-triggered deletion. Please update the bot files.");
+      const number = match[1].replace(/\\D/g, "");
+      const amount = Number(match[2]);
+      const unit = match[3].toLowerCase();
+      const multipliers = { s: 1, m: 60, h: 3600, d: 86400 };
+      const seconds = amount * multipliers[unit];
+      if (!Number.isSafeInteger(seconds) || seconds < 1 || seconds > 30 * 86400) {
+        await ctx.reply("Choose a custom expiry from 1 second up to 30 days.");
         return;
       }
 
-      const sent = await ctx.sock.sendMessage(ctx.jid, { text: message });
-      if (!sent?.key?.id || sent.key.fromMe !== true) {
-        await ctx.reply("The message was sent, but WhatsApp did not return a usable message ID, so automatic deletion could not be registered.");
-        return;
-      }
-
-      if (typeof ctx.trackDisappearingMessage === "function") {
-        ctx.trackDisappearingMessage({
-          jid: ctx.jid,
-          messageKey: sent.key,
-          trigger: isReactionMode ? "reaction" : "timer",
-          timeoutMs
-        });
-      } else if (timeoutMs !== null) {
-        const timer = setTimeout(() => {
-          void ctx.sock.sendMessage(ctx.jid, { delete: sent.key }).catch(error =>
-            ctx.logger?.warn?.({ err: error, messageId: sent.key.id }, "Timed message deletion failed")
-          );
-        }, timeoutMs);
-        timer.unref?.();
-      }
-
-      if (ctx.msg?.key?.fromMe === true && ctx.msg?.key?.id) {
-        try {
-          await ctx.sock.sendMessage(ctx.jid, { delete: ctx.msg.key });
-        } catch (error) {
-          ctx.logger?.debug?.({ err: error }, "Could not remove disappeartext command message");
-        }
+      const targetJid = number + "@s.whatsapp.net";
+      const message = match[4].trim();
+      try {
+        await ctx.sock.sendMessage(targetJid, { text: message }, { ephemeralExpiration: seconds });
+        await ctx.reply("✅ Message sent to +" + number + " with a " + formatDuration(seconds) + " expiry. The command was used only in this private control chat.");
+      } catch (error) {
+        ctx.logger?.warn?.({ err: error, target: targetJid }, "Custom-expiry message send failed");
+        await ctx.reply("❌ WhatsApp could not send that message. Check the number and try again.");
       }
     }
   },
