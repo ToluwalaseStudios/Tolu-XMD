@@ -76,38 +76,6 @@ delete the WhatsApp authentication/session directory when restarting or redeploy
 Bot name: **Toluwalase-XMD**
 Publisher: **Toluwalase Studios**
 
-### Additional disappearing-message examples
+### Group ID lookup
 
-The same private controls work with either a phone number or a group JID. For example:
-
-```text
-!disappear 2348012345678 1h30m Temporary message
-!disappearchat 2348012345678 1d2h
-!disappearchat 2348012345678 off
-!disappearmedia 2348012345678 5m Temporary photo
-```
-
-For media, reply to the photo, video, audio, document or sticker in the owner's control DM before issuing the command.
-
-## Private group JID lookup and group disappearing timer
-
-The owner can retrieve group IDs without posting anything in the target group. Run these commands in the owner's private DM with Toluwalase XMD:
-
-```text
-!groupjid
-!groupjid <part of group name>
-!groupid <part of group name>
-!getgroupjid <part of group name>
-```
-
-With no search text, the bot privately lists the WhatsApp groups it belongs to. With a group-name search, it returns the matching group's JID; if several groups match, it lists the matches. The bot must already be a member of the target group.
-
-Use the returned JID to manage that group's native WhatsApp disappearing-message setting:
-
-```text
-!disappearchat <group-JID> <time|off>
-!disappearchat 120363000000000000@g.us 5s
-!disappearchat 120363000000000000@g.us off
-```
-
-The command and confirmation remain in the owner's private bot chat; no command is sent to the target group. WhatsApp controls which chat-wide disappearing timer durations are accepted, so a custom duration may be rejected by WhatsApp even though individual per-message timers are handled separately.
+Find a group JID privately with `!groupjid <part of group name>`. Use it as the target for `!disappear`, `!disappearchat` or `!disappearmedia`. The custom chat rule applies to messages sent by Toluwalase XMD only; it does not turn on WhatsApp's chat-wide disappearing setting.
