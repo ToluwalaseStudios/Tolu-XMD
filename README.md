@@ -31,6 +31,19 @@ The prefix defaults to `!`. If you change it, use the new prefix for subsequent 
 
 `!song <title or artist>` and `!play <search phrase>` try Toluwalase API first. `!song <public media URL>` downloads audio, while `!fb`, `!instagram`, `!twitter`, `!tiktok`, `!ytmp4`, `!ytvideo`, and `!aio` try the same API first for supported public media links. If it fails, the bot attempts its configured legacy fallbacks (Zuko and OmegaTech for supported video links; Apple Music, OmegaTech Play, Audiomack and Ceenaija for song searches). `!ytaudio` also uses the backup search providers if the primary API fails. Backup providers are independent services and may also be unavailable. All commands require the Toluwalase API key for the primary attempt and remain subject to each provider's source restrictions and file-size limits. Keep `TOLUWALASE_API_KEY` private; do not post it in chats or commit it to the repository.
 
+## Custom-expiry messages
+
+The owner can send a message that uses WhatsApp's native per-message expiry timer from the bot's private control chat:
+
+```text
+!disappear <phone-number> <time> <message>
+!disappear 2348012345678 30s This message expires after 30 seconds
+!disappear 2348012345678 10m A temporary message
+!disappear 2348012345678 2h Another temporary message
+```
+
+Time units are `s` (seconds), `m` (minutes), `h` (hours), and `d` (days), from 1 second up to 30 days. The command is owner-only and must be sent in the owner's private chat with the bot; only the message itself is sent to the destination chat. Expiry uses Baileys' `ephemeralExpiration` send option, not a delete-for-everyone/revoke operation. It is a timer-based expiry, not an after-reading trigger or a reaction-triggered deletion.
+
 ## Persistent storage
 
 The bot stores settings in `data/bot-settings.json` by default. The host must preserve the
