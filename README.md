@@ -61,3 +61,24 @@ delete the WhatsApp authentication/session directory when restarting or redeploy
 
 Bot name: **Toluwalase-XMD**
 Publisher: **Toluwalase Studios**
+
+### Additional disappearing-message controls
+
+All three controls below are owner-only and are run from the owner's private DM with Toluwalase XMD. The command itself stays in that control chat.
+
+```text
+!disappearchat <phone-number> <time|off>
+!disappearchat 2348012345678 30m
+!disappearchat 2348012345678 off
+```
+
+This changes the selected chat's WhatsApp disappearing-message setting. Use `s`, `m`, `h`, or `d` for a custom duration (up to 30 days), or `off` to disable it.
+
+For media, send or keep the photo, video, audio, document, or sticker in the owner's control DM, reply directly to that media, then run:
+
+```text
+!disappearmedia <phone-number> <time> [caption]
+!disappearmedia 2348012345678 5m Temporary photo
+```
+
+The bot re-sends the replied-to media to the chosen recipient with a per-message expiry. The original media must still be available to the bot for download. The existing `!disappear <phone-number> <time> <message>` command continues to provide a separate custom timer for each individual text message, so different recipients can use different durations.
