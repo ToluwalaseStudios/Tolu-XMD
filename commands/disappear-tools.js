@@ -9,7 +9,7 @@ const DURATION_UNIT_SECONDS = Object.freeze({
   d: 86400, day: 86400, days: 86400
 });
 const DURATION_PART = "(?:\\d+\\s*(?:seconds|second|secs|sec|s|minutes|minute|mins|min|m|hours|hour|hrs|hr|h|days|day|d)\\s*)+";
-const TARGET_PART = "(?:\\+?\\d{8,15}|\\d+(?:-\\d+)?@g\\.us)";
+const TARGET_PART = "(?:\\+?\\d{8,15}|\\d+(?:-\\d+)*@g\\.us)";
 
 function parseDuration(value) {
   const compact = String(value || "").toLowerCase().replace(/\s+/g, "");
@@ -117,6 +117,7 @@ function durationHelp(prefix) {
   ].join("\n");
 }
 
+export function createDisappearingCommands({ downloadMedia = downloadMediaMessage } = {}) {
 const commands = [
   {
     name: "disappear",
@@ -226,7 +227,7 @@ const commands = [
 
       const [kind, metadata] = found;
       try {
-        const buffer = await downloadMediaMessage(quoted, "buffer", {}, {
+        const buffer = await downloadMedia(quoted, "buffer", {}, {
           logger: ctx.logger,
           ...(typeof ctx.sock.updateMediaMessage === "function"
             ? { reuploadRequest: ctx.sock.updateMediaMessage.bind(ctx.sock) }
@@ -252,4 +253,7 @@ const commands = [
   }
 ];
 
-export default commands;
+return commands;
+}
+
+export default createDisappearingCommands();
