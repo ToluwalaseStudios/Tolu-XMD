@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import disappearCommands from "../commands/disappear-tools.js";
+import groupCommands from "../commands/group.js";
 
 function makeContext({ args = "", jid = "2348000000000@s.whatsapp.net", groups = {}, owner = true } = {}) {
   const replies = [];
@@ -28,7 +29,7 @@ test("groupjid searches groups privately and returns the matching JID", async ()
       "120363222222222222-222@g.us": { subject: "UI Chemistry Class" }
     }
   });
-  const command = disappearCommands.find(item => item.name === "groupjid");
+  const command = groupCommands.find(item => item.name === "groupjid");
   await command.run(ctx);
   assert.equal(replies.length, 1);
   assert.match(replies[0], /UI Biology Class/);
