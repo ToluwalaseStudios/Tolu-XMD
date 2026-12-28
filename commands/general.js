@@ -113,7 +113,7 @@ const commands = [
       const match = String(ctx.args || "").trim().match(/^(24h|1d|7d|90d)\s+([\s\S]+)$/i);
       if (!match || !match[2].trim()) {
         await ctx.reply(
-          "Usage: " + ctx.config.prefix + "disappeartext 24h Your message\\n" +
+          "Usage: " + ctx.config.prefix + "disappeartext 24h Your message\n" +
           "Available timers: 24h, 7d, 90d."
         );
         return;
