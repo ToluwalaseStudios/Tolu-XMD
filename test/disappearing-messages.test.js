@@ -15,31 +15,55 @@ function makeContext({ owner = true, jid = "owner@s.whatsapp.net", args = "" } =
   };
 }
 
-test("disappear sends a 5-second ephemeral text to the recipient", async () => {
+test("disappear sends a 5-second ephemeral text to a phone recipient", async () => {
   const ctx = makeContext({ args: "+2348012345678 5s Temporary hello" });
   await command.run(ctx);
   assert.deepEqual(ctx.sent, [[
     "2348012345678@s.whatsapp.net", { text: "Temporary hello" }, { ephemeralExpiration: 5 }
   ]]);
-  assert.match(ctx.replies[0], /5 second/);
+  assert.match(ctx.replies[0], /5 seconds/);
   assert.doesNotMatch(ctx.sent[0][1].text, /!disappear/);
 });
 
-test("disappear accepts custom seconds, minutes, hours and days", async () => {
-  for (const [duration, seconds] of [["30s", 30], ["2m", 120], ["1h", 3600], ["3d", 259200]]) {
+test("disappear supports compound, spaced and long custom durations", async () => {
+  const examples = [
+    ["30s", 30],
+    ["2m", 120],
+    ["15m", 900],
+    ["1h", 3600],
+    ["1h30m", 5400],
+    ["1h 30m", 5400],
+    ["1d2h30m", 95400],
+    ["365d", 31536000]
+  ];
+  for (const [duration, seconds] of examples) {
     const ctx = makeContext({ args: "2348012345678 " + duration + " Hello" });
     await command.run(ctx);
-    assert.equal(ctx.sent[0][2].ephemeralExpiration, seconds);
+    assert.equal(ctx.sent[0]?.[2]?.ephemeralExpiration, seconds, duration);
   }
 });
 
-test("disappear rejects malformed, zero and excessive durations", async () => {
-  for (const duration of ["0s", "abc", "2w", "400d"]) {
+test("disappear can send a custom-timed message to a group JID", async () => {
+  const groupJid = "120363111111111111-111@g.us";
+  const ctx = makeContext({ args: groupJid + " 5s Group hello" });
+  await command.run(ctx);
+  assert.deepEqual(ctx.sent, [[groupJid, { text: "Group hello" }, { ephemeralExpiration: 5 }]]);
+});
+
+test("disappear rejects malformed, zero, duplicate-unit and excessive durations", async () => {
+  for (const duration of ["0s", "abc", "2w", "1h1h", "400d"]) {
     const ctx = makeContext({ args: "2348012345678 " + duration + " Hello" });
     await command.run(ctx);
-    assert.equal(ctx.sent.length, 0);
+    assert.equal(ctx.sent.length, 0, duration);
     assert.match(ctx.replies[0], /Custom durations/);
   }
+});
+
+test("disappear requires message text after the duration", async () => {
+  const ctx = makeContext({ args: "2348012345678 5s" });
+  await command.run(ctx);
+  assert.equal(ctx.sent.length, 0);
+  assert.match(ctx.replies[0], /Custom durations/);
 });
 
 test("disappear refuses non-owner use", async () => {
