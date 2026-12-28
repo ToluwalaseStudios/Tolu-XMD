@@ -13,7 +13,7 @@ test("Baileys 7.3.1 serializes After Reading duration into WhatsApp ContextInfo"
   const encoded = proto.Message.encode(generated.message).finish();
   const decoded = proto.Message.decode(encoded);
   assert.equal(decoded.extendedTextMessage?.contextInfo?.afterReadDuration, 5);
-  assert.equal(decoded.extendedTextMessage?.contextInfo?.expiration, undefined);
+  assert.equal(decoded.extendedTextMessage?.contextInfo?.expiration, null);
 });
 
 test("chat-wide After Reading rule is injected into normal bot sends", async () => {
