@@ -8,19 +8,24 @@ const libraryDirectory = path.dirname(entryFile);
 const packageDirectory = path.resolve(libraryDirectory, "..");
 const packageJson = JSON.parse(await fs.readFile(path.join(packageDirectory, "package.json"), "utf8"));
 
-if (packageJson.version !== "7.0.0-rc14") {
-  throw new Error(
-    "The Toluwalase-XMD Baileys reliability patch is validated only for 7.0.0-rc14; found " +
-    packageJson.version + ". Review the upstream release before changing this guard."
-  );
-}
-
 const receiveFile = path.join(libraryDirectory, "Socket", "messages-recv.js");
 let source = await fs.readFile(receiveFile, "utf8");
 
-if (source.includes("CB:status") && source.includes("handleStatus")) {
-  console.log("Baileys top-level status acknowledgement is already installed.");
+// Baileys 7.3.x already acknowledges top-level status stanzas natively.
+// Older rc14 deployments still need the compatibility patch below.
+if (
+  source.includes("ws.on('CB:status'") &&
+  source.includes("const handleStatus")
+) {
+  console.log("Baileys native top-level status acknowledgement is present; no patch needed.");
 } else {
+  if (packageJson.version !== "7.0.0-rc14") {
+    throw new Error(
+      "Unsupported Baileys version " + packageJson.version +
+      ": no native status acknowledgement was found and the legacy patch is validated only for 7.0.0-rc14."
+    );
+  }
+
   const offlineProcessorAnchor = "const offlineNodeProcessor = makeOfflineNodeProcessor(";
   const notificationHandlerEntry = "['notification', handleNotification]";
   const statusListenerAnchor = "ws.on('CB:ack,class:message'";
@@ -49,7 +54,7 @@ if (source.includes("CB:status") && source.includes("handleStatus")) {
   source = source.replace(offlineProcessorAnchor, statusHandler + offlineProcessorAnchor);
   source = source.replace(
     notificationHandlerEntry,
-    notificationHandlerEntry + ",\n            ['status', handleStatus]"
+    notificationHandlerEntry + ",\\n            ['status', handleStatus]"
   );
 
   const statusListener = `ws.on('CB:status', async node => {
