@@ -4,11 +4,11 @@ The public release includes media conversion and profile-picture utilities along
 
 | Menu section | Command names |
 | --- | --- |
-| General | menu, help, ping, alive, owner, support, time, date, version, jid, whoami |
+| General | menu, help, ping, alive, owner, support, time, date, version, jid, whoami, disappear, disappearchat, disappearmedia |
 | AI Chat | claude, deepai, chatgpt, gemini, buildapp, wormgpt |
 | AI Media | txt2video, flux, clideo, gemtts, woman1, woman2, woman3, man1, man2, man3, captts, songgen, aimusic |
 | News Desk | news, aljazeera, cnn, bbc, guardian, npr, nytimes, foxnews, skynews, dw, punchnews |
-| Group Tools | welcome, goodbye, groupinfo, groupjid, getgcpp, groupcount, groupstats, admins, tagall, link, groupname, groupdesc, close, open |
+| Group Tools | welcome, goodbye, groupinfo, groupjid (aliases: groupid, getgroupjid, findgroup, grouplist, listgroups), getgcpp, groupcount, groupstats, admins, tagall, link, groupname, groupdesc, close, open |
 | Downloads | aio, fb, twitter, instagram, ytmp4, tiktok, play, upload, moviebox, video, fetch |
 | Fun Games | calc, poll, coinflip, dice, 8ball, choose, trivia, riddle, activity, pokemon |
 | Fun Mix | joke, dadjoke, progjoke, chuck, fact2, catfact, dog, cat, fox, advice, quote2, meme, numfact, history, wiki, nasa |
