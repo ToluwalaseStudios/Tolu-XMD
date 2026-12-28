@@ -82,3 +82,27 @@ For media, send or keep the photo, video, audio, document, or sticker in the own
 ```
 
 The bot re-sends the replied-to media to the chosen recipient with a per-message expiry. The original media must still be available to the bot for download. The existing `!disappear <phone-number> <time> <message>` command continues to provide a separate custom timer for each individual text message, so different recipients can use different durations.
+
+
+## Private group JID lookup and group disappearing timer
+
+The owner can retrieve group IDs without posting anything in the target group. Run these commands in the owner's private DM with Toluwalase XMD:
+
+```text
+!groupjid
+!groupjid <part of group name>
+!groupid <part of group name>
+!getgroupjid <part of group name>
+```
+
+With no search text, the bot privately lists the WhatsApp groups it belongs to. With a group-name search, it returns the matching group's JID; if several groups match, it lists the matches. The bot must already be a member of the target group.
+
+Use the returned JID to manage that group's native WhatsApp disappearing-message setting:
+
+```text
+!disappearchat <group-JID> <time|off>
+!disappearchat 120363000000000000@g.us 1d
+!disappearchat 120363000000000000@g.us off
+```
+
+The command and confirmation remain in the owner's private bot chat; no command is sent to the target group. WhatsApp controls which chat-wide disappearing timer durations are accepted, so a custom duration may be rejected by WhatsApp even though individual per-message timers are handled separately.
