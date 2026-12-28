@@ -52,7 +52,7 @@ function parseTarget(value) {
     const number = raw.replace(/\D/g, "");
     return { jid: number + "@s.whatsapp.net", isGroup: false, label: "+" + number };
   }
-  if (/^\d+(?:-\d+)?@g\.us$/i.test(raw)) {
+  if (/^\d+(?:-\d+)*@g\.us$/i.test(raw)) {
     return { jid: raw.toLowerCase(), isGroup: true, label: "group " + raw.toLowerCase() };
   }
   return null;
@@ -61,7 +61,8 @@ function parseTarget(value) {
 function isOwnerDm(ctx) {
   return Boolean(ctx.owner) && !String(ctx.jid || "").endsWith("@g.us") &&
     (String(ctx.jid || "").endsWith("@s.whatsapp.net") ||
-     String(ctx.jid || "").endsWith("@lid"));
+     String(ctx.jid || "").endsWith("@lid") ||
+     String(ctx.jid || "").endsWith("@hosted.lid"));
 }
 
 function normalizeJid(value) {
