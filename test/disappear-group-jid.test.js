@@ -1,6 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createDisappearingCommands } from "../commands/disappear-tools.js";
+import { createEphemeralSendMessage } from "../lib/disappearing-settings.js";
 import groupCommands from "../commands/group.js";
 
 function makeContext({ args = "", jid = "2348000000000@s.whatsapp.net", groups = {}, owner = true } = {}) {
@@ -10,7 +11,10 @@ function makeContext({ args = "", jid = "2348000000000@s.whatsapp.net", groups =
     args, jid, owner, config: { prefix: "!" },
     sock: {
       groupFetchAllParticipating: async () => groups,
-      sendMessage: async (...values) => { sent.push(values); return {}; }
+      sendMessage: async (...values) => {
+        sent.push(values);
+        return { key: { id: "sent-id" } };
+      }
     },
     reply: async value => { replies.push(String(value)); },
     logger: { warn() {} }
@@ -29,7 +33,7 @@ test("groupjid searches groups privately and returns matching JID", async () => 
   await groupCommands.find(item => item.name === "groupjid").run(ctx);
   assert.equal(replies.length, 1);
   assert.match(replies[0], /UI Biology Class/);
-  assert.match(replies[0], /120363111111111111-111@g\.us/);
+  assert.match(replies[0], /120363111111111111-111@g\\.us/);
   assert.equal(sent.length, 0);
 });
 
@@ -39,26 +43,39 @@ test("groupjid refuses to run inside a group chat", async () => {
   assert.match(replies[0], /private DM/);
 });
 
-test("disappearchat stores a 5-second After Reading rule for a group without posting in it", async () => {
+test("disappearchat saves a private bot-only group expiry rule", async () => {
   const groupJid = "120363111111111111-111@g.us";
   const timers = new Map();
   const commands = createDisappearingCommands({
     getTimer: async jid => timers.get(jid) || 0,
-    setTimer: async (jid, seconds) => {
-      if (seconds) timers.set(jid, seconds);
-      else timers.delete(jid);
-    }
+    setTimer: async (jid, seconds) => seconds ? timers.set(jid, seconds) : timers.delete(jid)
   });
-  const { ctx, replies, sent } = makeContext({ args: groupJid + " 5s" });
+  const { ctx, replies, sent } = makeContext({ args: groupJid + " 2s" });
   await commands.find(item => item.name === "disappearchat").run(ctx);
-  assert.equal(timers.get(groupJid), 5);
+  assert.equal(timers.get(groupJid), 2);
   assert.equal(sent.length, 0);
-  assert.match(replies[0], /subsequent messages sent by Toluwalase XMD/);
+  assert.match(replies[0], /new messages sent by Toluwalase XMD/);
+});
+
+test("group outgoing messages receive the exact saved custom TTL", async () => {
+  const groupJid = "120363111111111111-111@g.us";
+  const calls = [];
+  const send = createEphemeralSendMessage(
+    async (...args) => { calls.push(args); return { key: { id: "msg" } }; },
+    async jid => jid === groupJid ? 2 : 0
+  );
+
+  await send(groupJid, { text: "group message" });
+  assert.equal(calls[0][0], groupJid);
+  assert.deepEqual(calls[0][2], { ephemeralExpiration: 2 });
+
+  await send("someone@s.whatsapp.net", { text: "untimed message" });
+  assert.equal(calls[1][2], undefined);
 });
 
 test("disappearchat can be disabled for a group", async () => {
   const groupJid = "120363111111111111-111@g.us";
-  const timers = new Map([[groupJid, 5]]);
+  const timers = new Map([[groupJid, 2]]);
   const commands = createDisappearingCommands({
     setTimer: async (jid, seconds) => seconds ? timers.set(jid, seconds) : timers.delete(jid)
   });
