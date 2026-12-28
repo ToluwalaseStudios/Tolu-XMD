@@ -43,31 +43,37 @@ test("groupjid refuses to run inside a group chat", async () => {
   assert.match(replies[0], /private DM/);
 });
 
-test("disappearchat applies a supported timer to a group when the bot is admin", async () => {
+test("disappearchat applies a custom 5-second timer to a group when the bot is admin", async () => {
   const groupJid = "120363111111111111-111@g.us";
-  const { ctx, replies, sent } = makeContext({ args: groupJid + " 1d" });
+  const { ctx, replies, sent } = makeContext({ args: groupJid + " 5s" });
   await disappearCommands.find(item => item.name === "disappearchat").run(ctx);
-  assert.deepEqual(sent, [[groupJid, { disappearingMessagesInChat: 86400 }]]);
-  assert.match(replies[0], /24 hours/);
+  assert.deepEqual(sent, [[groupJid, { disappearingMessagesInChat: 5 }]]);
+  assert.match(replies[0], /5 second/);
 });
 
 test("disappearchat refuses group changes when the bot is not an admin", async () => {
   const groupJid = "120363111111111111-111@g.us";
-  const { ctx, replies, sent } = makeContext({ args: groupJid + " 7d", groupAdmin: false });
+  const { ctx, replies, sent } = makeContext({ args: groupJid + " 7s", groupAdmin: false });
   await disappearCommands.find(item => item.name === "disappearchat").run(ctx);
   assert.equal(sent.length, 0);
   assert.match(replies[0], /not a group admin/);
 });
 
-test("disappearchat accepts supported direct-chat timers", async () => {
-  const { ctx, sent } = makeContext({ args: "2348012345678 7d" });
+test("disappearchat accepts a custom timer for direct chats", async () => {
+  const { ctx, sent } = makeContext({ args: "2348012345678 2m" });
   await disappearCommands.find(item => item.name === "disappearchat").run(ctx);
-  assert.deepEqual(sent[0], ["2348012345678@s.whatsapp.net", { disappearingMessagesInChat: 604800 }]);
+  assert.deepEqual(sent[0], ["2348012345678@s.whatsapp.net", { disappearingMessagesInChat: 120 }]);
 });
 
-test("disappearchat rejects unsupported custom durations", async () => {
-  const { ctx, replies, sent } = makeContext({ args: "2348012345678 30m" });
+test("disappearchat turns the timer off", async () => {
+  const { ctx, sent } = makeContext({ args: "2348012345678 off" });
+  await disappearCommands.find(item => item.name === "disappearchat").run(ctx);
+  assert.deepEqual(sent[0], ["2348012345678@s.whatsapp.net", { disappearingMessagesInChat: false }]);
+});
+
+test("disappearchat rejects malformed durations", async () => {
+  const { ctx, replies, sent } = makeContext({ args: "2348012345678 0s" });
   await disappearCommands.find(item => item.name === "disappearchat").run(ctx);
   assert.equal(sent.length, 0);
-  assert.match(replies[0], /24h, 7d, 90d/);
+  assert.match(replies[0], /Custom durations/);
 });
