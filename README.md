@@ -31,18 +31,29 @@ The prefix defaults to `!`. If you change it, use the new prefix for subsequent 
 
 `!song <title or artist>` and `!play <search phrase>` try Toluwalase API first. `!song <public media URL>` downloads audio, while `!fb`, `!instagram`, `!twitter`, `!tiktok`, `!ytmp4`, `!ytvideo`, and `!aio` try the same API first for supported public media links. If it fails, the bot attempts its configured legacy fallbacks (Zuko and OmegaTech for supported video links; Apple Music, OmegaTech Play, Audiomack and Ceenaija for song searches). `!ytaudio` also uses the backup search providers if the primary API fails. Backup providers are independent services and may also be unavailable. All commands require the Toluwalase API key for the primary attempt and remain subject to each provider's source restrictions and file-size limits. Keep `TOLUWALASE_API_KEY` private; do not post it in chats or commit it to the repository.
 
-## Custom-expiry messages
+## Disappearing messages
 
-The owner can send a message that uses WhatsApp's native per-message expiry timer from the bot's private control chat:
+All three controls are owner-only and are run from the owner's private DM with Toluwalase XMD. The command itself stays in that control chat.
 
 ```text
-!disappear <phone-number> <time> <message>
-!disappear 2348012345678 30s This message expires after 30 seconds
-!disappear 2348012345678 10m A temporary message
-!disappear 2348012345678 2h Another temporary message
+!disappear <phone-number> <24h|7d|90d> <message>
+!disappear 2348012345678 24h Temporary message
+
+!disappearchat <phone-number|group-JID> <24h|7d|90d|off>
+!disappearchat 2348012345678 7d
+!disappearchat 120363000000000000@g.us 1d
+!disappearchat 120363000000000000@g.us off
+
+!disappearmedia <phone-number> <24h|7d|90d> [caption]
 ```
 
-Time units are `s` (seconds), `m` (minutes), `h` (hours), and `d` (days), from 1 second up to 30 days. The command is owner-only and must be sent in the owner's private chat with the bot; only the message itself is sent to the destination chat. Expiry uses Baileys' `ephemeralExpiration` send option, not a delete-for-everyone/revoke operation. It is a timer-based expiry, not an after-reading trigger or a reaction-triggered deletion.
+- `!disappear` sends one text message with WhatsApp's native per-message expiry.
+- `!disappearchat` changes the native timer for the entire selected chat. For groups, Toluwalase XMD must be a group admin and group permissions must allow the change.
+- `!disappearmedia` forwards media that you reply to in the private control DM, with a native per-message expiry.
+- Supported timer presets are 24 hours, 7 days and 90 days. Arbitrary seconds, minutes and custom hour values are not reliably supported by WhatsApp and are rejected.
+- WhatsApp controls actual expiry behaviour. These features cannot guarantee protection against screenshots, saving, forwarding or other copies.
+
+Find a group JID privately with `!groupjid <part-of-group-name>`; no command needs to be posted in the group.
 
 ## Persistent storage
 
