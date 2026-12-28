@@ -165,10 +165,69 @@ export default [
       "📝 Description: " + String(metadata.desc || "No description")
     ].join("\n"));
   }),
-  makeGroupCommand("groupjid", "Show the current WhatsApp group JID.", async ctx => {
-    await groupMetadata(ctx);
-    await ctx.reply("🆔 *GROUP JID*\n" + ctx.jid);
-  }),
+  makeGroupCommand("groupjid", "Privately find the JID of any group this bot belongs to.", async ctx => {
+    const privateDm = Boolean(ctx.owner) &&
+      !String(ctx.jid || "").endsWith("@g.us") &&
+      (String(ctx.jid || "").endsWith("@s.whatsapp.net") ||
+       String(ctx.jid || "").endsWith("@lid"));
+    if (!privateDm) {
+      await ctx.reply("🔒 Use this owner-only command in your private DM with the bot. It never posts in a group.");
+      return;
+    }
+    if (typeof ctx.sock.groupFetchAllParticipating !== "function") {
+      await ctx.reply("❌ This Baileys connection does not expose group-list retrieval. Update the bot runtime before using this command.");
+      return;
+    }
+    try {
+      const groupsByJid = await ctx.sock.groupFetchAllParticipating();
+      const groups = Object.entries(groupsByJid || {})
+        .filter(([jid]) => String(jid).endsWith("@g.us"))
+        .map(([jid, metadata]) => ({
+          jid,
+          name: String(metadata?.subject || metadata?.name || "Unnamed group").trim()
+        }))
+        .sort((a, b) => a.name.localeCompare(b.name));
+      if (!groups.length) {
+        await ctx.reply("No WhatsApp groups were returned for this bot account. Make sure the bot is a member of the group and connected.");
+        return;
+      }
+      const query = String(ctx.args || "").trim().toLowerCase();
+      const matches = query
+        ? groups.filter(group => group.name.toLowerCase().includes(query) || group.jid.toLowerCase() === query)
+        : groups;
+      if (!matches.length) {
+        await ctx.reply("No group matched: " + String(ctx.args || "").trim() + "\nTry part of the group's exact WhatsApp name, or use " + ctx.config.prefix + "groupjid to list the groups.");
+        return;
+      }
+      if (query && matches.length === 1) {
+        const group = matches[0];
+        await ctx.reply("╭━━〔 🔎 GROUP FOUND 〕━━┈⊷\n┃ Name: " + group.name + "\n┃ Group JID:\n" + group.jid + "\n╰━━━━━━━━━━━━━━━━━━⬣\nUse privately: " + ctx.config.prefix + "disappearchat " + group.jid + " 1d");
+        return;
+      }
+      const shown = matches.slice(0, 35);
+      const header = query
+        ? "🔎 *Matching groups (" + matches.length + ")*\n"
+        : "📋 *Groups this bot belongs to (" + groups.length + ")*\n";
+      let message = header;
+      for (const [index, group] of shown.entries()) {
+        const line = (index + 1) + ". " + group.name + "\n   " + group.jid + "\n";
+        if (message.length + line.length > 3300) {
+          await ctx.reply(message.trim());
+          message = header;
+        }
+        message += line;
+      }
+      if (message.trim() !== header.trim()) await ctx.reply(message.trim());
+      if (matches.length > shown.length) {
+        await ctx.reply("…and " + (matches.length - shown.length) + " more. Search by part of a group name to narrow the list.");
+      } else {
+        await ctx.reply("Search one group by name: " + ctx.config.prefix + "groupjid <group name>");
+      }
+    } catch (error) {
+      ctx.logger?.warn?.({ err: error }, "Private group JID lookup failed");
+      await ctx.reply("❌ Could not retrieve the bot's group list. Check that WhatsApp is connected and try again.");
+    }
+  }, ["groupid", "getgroupjid", "findgroup", "grouplist", "listgroups"]),
   makeGroupCommand("getgcpp", "Fetch the current group's profile picture.", async ctx => {
     await groupMetadata(ctx);
     if (typeof ctx.sock.profilePictureUrl !== "function") {
