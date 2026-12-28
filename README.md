@@ -36,21 +36,21 @@ The prefix defaults to `!`. If you change it, use the new prefix for subsequent 
 All three controls are owner-only and are run from the owner's private DM with Toluwalase XMD. The command itself stays in that control chat.
 
 ```text
-!disappear <phone-number> <24h|7d|90d> <message>
-!disappear 2348012345678 24h Temporary message
+!disappear <phone-number> <duration> <message>
+!disappear 2348012345678 5s Temporary message
 
-!disappearchat <phone-number|group-JID> <24h|7d|90d|off>
-!disappearchat 2348012345678 7d
-!disappearchat 120363000000000000@g.us 1d
+!disappearchat <phone-number|group-JID> <duration|off>
+!disappearchat 2348012345678 30s
+!disappearchat 120363000000000000@g.us 5s
 !disappearchat 120363000000000000@g.us off
 
-!disappearmedia <phone-number> <24h|7d|90d> [caption]
+!disappearmedia <phone-number> <duration> [caption]
 ```
 
 - `!disappear` sends one text message with WhatsApp's native per-message expiry.
 - `!disappearchat` changes the native timer for the entire selected chat. For groups, Toluwalase XMD must be a group admin and group permissions must allow the change.
 - `!disappearmedia` forwards media that you reply to in the private control DM, with a native per-message expiry.
-- Supported timer presets are 24 hours, 7 days and 90 days. Arbitrary seconds, minutes and custom hour values are not reliably supported by WhatsApp and are rejected.
+- Custom durations accept seconds (s), minutes (m), hours (h) and days (d), from 1 second up to 365 days. The bot passes the requested number of seconds to WhatsApp's disappearing-message protocol. Actual expiry on recipient devices must be verified with a test chat/client before relying on it.
 - WhatsApp controls actual expiry behaviour. These features cannot guarantee protection against screenshots, saving, forwarding or other copies.
 
 Find a group JID privately with `!groupjid <part-of-group-name>`; no command needs to be posted in the group.
@@ -79,11 +79,11 @@ All three controls below are owner-only and are run from the owner's private DM 
 
 ```text
 !disappearchat <phone-number> <time|off>
-!disappearchat 2348012345678 30m
+!disappearchat 2348012345678 30s
 !disappearchat 2348012345678 off
 ```
 
-This changes the selected chat's WhatsApp disappearing-message setting. Use `s`, `m`, `h`, or `d` for a custom duration (up to 30 days), or `off` to disable it.
+This changes the selected chat's WhatsApp disappearing-message setting. Use `s`, `m`, `h`, or `d` for a custom duration (up to 365 days), or `off` to disable it.
 
 For media, send or keep the photo, video, audio, document, or sticker in the owner's control DM, reply directly to that media, then run:
 
@@ -112,7 +112,7 @@ Use the returned JID to manage that group's native WhatsApp disappearing-message
 
 ```text
 !disappearchat <group-JID> <time|off>
-!disappearchat 120363000000000000@g.us 1d
+!disappearchat 120363000000000000@g.us 5s
 !disappearchat 120363000000000000@g.us off
 ```
 
