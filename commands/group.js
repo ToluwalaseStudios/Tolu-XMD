@@ -201,7 +201,7 @@ export default [
       }
       if (query && matches.length === 1) {
         const group = matches[0];
-        await ctx.reply("╭━━〔 🔎 GROUP FOUND 〕━━┈⊷\n┃ Name: " + group.name + "\n┃ Group JID:\n" + group.jid + "\n╰━━━━━━━━━━━━━━━━━━⬣\nUse privately: " + ctx.config.prefix + "disappearchat " + group.jid + " 1d");
+        await ctx.reply("╭━━〔 🔎 GROUP FOUND 〕━━┈⊷\n┃ Name: " + group.name + "\n┃ Group JID:\n" + group.jid + "\n╰━━━━━━━━━━━━━━━━━━⬣\nUse privately: " + ctx.config.prefix + "disappearchat " + group.jid + " 5s");
         return;
       }
       const shown = matches.slice(0, 35);
