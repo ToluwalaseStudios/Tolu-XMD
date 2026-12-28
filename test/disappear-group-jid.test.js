@@ -29,7 +29,7 @@ test("groupjid searches groups privately and returns matching JID", async () => 
   await groupCommands.find(item => item.name === "groupjid").run(ctx);
   assert.equal(replies.length, 1);
   assert.match(replies[0], /UI Biology Class/);
-  assert.match(replies[0], /120363111111111111-111@g\\.us/);
+  assert.match(replies[0], /120363111111111111-111@g\.us/);
   assert.equal(sent.length, 0);
 });
 
@@ -39,19 +39,30 @@ test("groupjid refuses to run inside a group chat", async () => {
   assert.match(replies[0], /private DM/);
 });
 
-test("disappearchat sends the native WhatsApp timer update to the group from the private control DM", async () => {
+test("disappearchat stores a 5-second After Reading rule for a group without posting in it", async () => {
   const groupJid = "120363111111111111-111@g.us";
-  const { ctx, replies, sent } = makeContext({ args: groupJid + " 24h" });
-  await createDisappearingCommands().find(item => item.name === "disappearchat").run(ctx);
-  assert.equal(sent.length, 1);
-  assert.equal(sent[0][0], groupJid);
-  assert.deepEqual(sent[0][1], { disappearingMessagesInChat: 86400 });
-  assert.match(replies[0], /new messages from everyone/);
+  const timers = new Map();
+  const commands = createDisappearingCommands({
+    getTimer: async jid => timers.get(jid) || 0,
+    setTimer: async (jid, seconds) => {
+      if (seconds) timers.set(jid, seconds);
+      else timers.delete(jid);
+    }
+  });
+  const { ctx, replies, sent } = makeContext({ args: groupJid + " 5s" });
+  await commands.find(item => item.name === "disappearchat").run(ctx);
+  assert.equal(timers.get(groupJid), 5);
+  assert.equal(sent.length, 0);
+  assert.match(replies[0], /subsequent messages sent by Toluwalase XMD/);
 });
 
 test("disappearchat can be disabled for a group", async () => {
   const groupJid = "120363111111111111-111@g.us";
-  const { ctx, sent } = makeContext({ args: groupJid + " off" });
-  await createDisappearingCommands().find(item => item.name === "disappearchat").run(ctx);
-  assert.deepEqual(sent[0], [groupJid, { disappearingMessagesInChat: false }]);
+  const timers = new Map([[groupJid, 5]]);
+  const commands = createDisappearingCommands({
+    setTimer: async (jid, seconds) => seconds ? timers.set(jid, seconds) : timers.delete(jid)
+  });
+  const { ctx } = makeContext({ args: groupJid + " off" });
+  await commands.find(item => item.name === "disappearchat").run(ctx);
+  assert.equal(timers.has(groupJid), false);
 });
