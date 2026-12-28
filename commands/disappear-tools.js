@@ -202,9 +202,10 @@ const commands = [
         return;
       }
 
-      const contextInfo = ctx.msg?.message?.extendedTextMessage?.contextInfo ||
-        ctx.msg?.message?.imageMessage?.contextInfo ||
-        ctx.msg?.message?.videoMessage?.contextInfo;
+      const commandContent = unwrapMessageContent(ctx.msg);
+      const contextInfo = commandContent?.extendedTextMessage?.contextInfo ||
+        commandContent?.imageMessage?.contextInfo ||
+        commandContent?.videoMessage?.contextInfo;
       const stanzaId = contextInfo?.stanzaId;
       const quotedKey = {
         remoteJid: contextInfo?.remoteJid || ctx.jid,
