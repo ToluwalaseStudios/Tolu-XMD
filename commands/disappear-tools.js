@@ -19,7 +19,7 @@ export function parseDisappearingDuration(value) {
   const compact = String(value || "").toLowerCase().replace(/\\s+/g, "");
   if (!compact) return null;
 
-  const pattern = /(\\d+)(seconds|second|secs|sec|s|minutes|minute|mins|min|m|hours|hour|hrs|hr|h|days|day|d)/g;
+  const pattern = /(\d+)(seconds|second|secs|sec|s|minutes|minute|mins|min|m|hours|hour|hrs|hr|h|days|day|d)/g;
   let total = 0;
   let consumed = 0;
   const seenUnits = new Set();
@@ -103,7 +103,7 @@ function durationHelp(prefix) {
     "",
     prefix + "disappearchat <number|group-JID> <duration|off>",
     prefix + "disappearmedia <number|group-JID> <duration> [caption]"
-  ].join("\\n");
+  ].join("\n");
 }
 
 export function createDisappearingCommands({
