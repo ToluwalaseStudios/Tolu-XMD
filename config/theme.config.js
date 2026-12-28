@@ -4,7 +4,7 @@ export default Object.freeze({
   footer: "🎄 ❄️ POWERED BY TOLUWALASE STUDIOS • MERRY CHRISTMAS 🎅🏻",
 
   sections: [
-    { key: "General", title: "🎄 🏠 GENERAL ❄️", commandNames: ["menu", "help", "ping", "alive", "owner", "support", "time", "date", "version", "jid", "whoami"] },
+    { key: "General", title: "🎄 🏠 GENERAL ❄️", commandNames: ["menu", "help", "disappeartext", "ping", "alive", "owner", "support", "time", "date", "version", "jid", "whoami"] },
     { key: "AI", title: "✨ 🤖 AI & MEDIA 🎁", commandNames: ["claude", "deepai", "chatgpt", "gemini", "buildapp", "wormgpt", "txt2video", "flux", "clideo", "gemtts", "woman1", "woman2", "woman3", "man1", "man2", "man3", "captts", "songgen", "aimusic"] },
     { key: "News Desk", title: "❄️ 📰 NEWS DESK 🎄", commandNames: ["news", "aljazeera", "cnn", "bbc", "guardian", "npr", "nytimes", "foxnews", "skynews", "dw", "punchnews"] },
     { key: "Group Tools", title: "🎅🏻 👥 GROUP TOOLS ✨", commandNames: ["revoke", "kick", "add", "promote", "demote", "leave", "antilink", "warn", "warnlist", "welcome", "goodbye", "groupinfo", "groupjid", "getgcpp", "groupcount", "groupstats", "admins", "tagall", "link", "groupname", "groupdesc", "close", "open"] },
