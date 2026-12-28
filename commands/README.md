@@ -83,8 +83,8 @@ Use the installed normal WhiskeySockets Baileys API. Do not introduce fork-only 
 
 All three commands are owner-only and must be sent in the owner's private DM with the bot. The command text stays in that control chat.
 
-- `!disappear <phone-number> <24h|7d|90d> <message>` sends one text message with a native WhatsApp per-message expiry.
-- `!disappearchat <phone-number|group-JID> <24h|7d|90d|off>` changes the whole chat's native timer. For groups, Toluwalase XMD must be a group admin and group permissions must allow the change.
-- `!disappearmedia <phone-number> <24h|7d|90d> [caption]` — reply to media in the private control DM to forward it with a native per-message expiry.
+- `!disappear <phone-number> <duration> <message>` sends one text message with the requested custom expiry.
+- `!disappearchat <phone-number|group-JID> <duration|off>` changes the whole chat's disappearing timer using the requested seconds. For groups, Toluwalase XMD must be a group admin and group permissions must allow the change.
+- `!disappearmedia <phone-number> <duration> [caption]` — reply to media in the private control DM to forward it with the requested custom expiry.
 
-WhatsApp's documented timer presets are 24 hours, 7 days and 90 days. Arbitrary seconds/minutes/hours are rejected because WhatsApp clients may not honour them consistently. A successful send means WhatsApp accepted the native ephemeral send option; it is not a guarantee against screenshots, saving, forwarding, or client-side retention.
+Custom durations accept seconds (s), minutes (m), hours (h) and days (d), from 1 second up to 365 days. The requested number of seconds is passed to Baileys' per-message expiry option or the chat disappearing-message protocol. Recipient-side expiry still requires a live WhatsApp test to confirm client behaviour.
