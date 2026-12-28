@@ -11,7 +11,7 @@ const packageDirectory = path.resolve(libraryDirectory, "..");
 
 test("installed Baileys acknowledges live and offline top-level status stanzas", async () => {
   const pkg = JSON.parse(await fs.readFile(path.join(packageDirectory, "package.json"), "utf8"));
-  assert.equal(pkg.version, "7.0.0-rc14");
+  assert.equal(pkg.version, "7.3.1");
 
   const source = await fs.readFile(
     path.join(libraryDirectory, "Socket", "messages-recv.js"),
