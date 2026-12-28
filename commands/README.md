@@ -4,7 +4,7 @@ The public release includes media conversion and profile-picture utilities along
 
 | Menu section | Command names |
 | --- | --- |
-| General | menu, help, ping, alive, owner, support, time, date, version, jid, whoami, disappear, disappearchat, disappearmedia |
+| Disappearing Messages | disappear, disappearchat, disappearmedia |\n| General | menu, help, ping, alive, owner, support, time, date, version, jid, whoami |
 | AI Chat | claude, deepai, chatgpt, gemini, buildapp, wormgpt |
 | AI Media | txt2video, flux, clideo, gemtts, woman1, woman2, woman3, man1, man2, man3, captts, songgen, aimusic |
 | News Desk | news, aljazeera, cnn, bbc, guardian, npr, nytimes, foxnews, skynews, dw, punchnews |
@@ -77,3 +77,14 @@ The runtime context provides:
 - ctx.send(content, options) — send a message without automatically quoting the source.
 
 Use the installed normal WhiskeySockets Baileys API. Do not introduce fork-only methods or assumptions.
+
+
+### Disappearing Messages
+
+All three commands are owner-only and must be sent in the owner's private DM with the bot. The command text stays in that control chat.
+
+- `!disappear <phone-number> <24h|7d|90d> <message>` sends one text message with a native WhatsApp per-message expiry.
+- `!disappearchat <phone-number|group-JID> <24h|7d|90d|off>` changes the whole chat's native timer. For groups, Toluwalase XMD must be a group admin and group permissions must allow the change.
+- `!disappearmedia <phone-number> <24h|7d|90d> [caption]` — reply to media in the private control DM to forward it with a native per-message expiry.
+
+WhatsApp's documented timer presets are 24 hours, 7 days and 90 days. Arbitrary seconds/minutes/hours are rejected because WhatsApp clients may not honour them consistently. A successful send means WhatsApp accepted the native ephemeral send option; it is not a guarantee against screenshots, saving, forwarding, or client-side retention.
