@@ -120,7 +120,7 @@ const commands = [
       }
 
       const input = String(ctx.args || "").trim();
-      const match = input.match(/^(\\+?\\d{8,15})\\s+(\\d+)\\s*([smhd])\\s+([\\s\\S]+)$/i);
+      const match = input.match(/^(\+?\d{8,15})\s+(\d+)\s*([smhd])\s+([\s\S]+)$/i);
       if (!match || !match[4].trim()) {
         await ctx.reply([
           "Usage:",
@@ -133,11 +133,11 @@ const commands = [
           "",
           "Time units: s = seconds, m = minutes, h = hours, d = days.",
           "The command must be sent in your private chat with the bot."
-        ].join("\\n"));
+        ].join("\n"));
         return;
       }
 
-      const number = match[1].replace(/\\D/g, "");
+      const number = match[1].replace(/\D/g, "");
       const amount = Number(match[2]);
       const unit = match[3].toLowerCase();
       const multipliers = { s: 1, m: 60, h: 3600, d: 86400 };
