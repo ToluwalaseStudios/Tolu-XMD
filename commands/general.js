@@ -110,7 +110,7 @@ const commands = [
     category: "General",
     description: "Send a message with WhatsApp's native individual disappearing timer (24h, 7d or 90d).",
     run: async ctx => {
-      const match = String(ctx.args || "").trim().match(/^(24h|1d|7d|90d)\\s+([\\s\\S]+)$/i);
+      const match = String(ctx.args || "").trim().match(/^(24h|1d|7d|90d)\s+([\s\S]+)$/i);
       if (!match || !match[2].trim()) {
         await ctx.reply(
           "Usage: " + ctx.config.prefix + "disappeartext 24h Your message\\n" +
