@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createDisappearingCommands } from "../commands/disappear-tools.js";
-import { createEphemeralSendMessage } from "../lib/disappearing-settings.js";
+import { createAfterReadSendMessage } from "../lib/disappearing-settings.js";
 
 function makeContext({ owner = true, jid = "owner@s.whatsapp.net", args = "", msg = null, getMessageByKey = () => null } = {}) {
   const sent = [];
@@ -28,16 +28,20 @@ function createCommands({ timers = new Map(), downloadedMedia } = {}) {
   });
 }
 
-test("disappear sends one text message with the custom TTL in Baileys send options", async () => {
+test("disappear sends one text message with after-reading metadata", async () => {
   const ctx = makeContext({ args: "+2348012345678 5s Temporary hello" });
   await createCommands().find(item => item.name === "disappear").run(ctx);
 
   assert.equal(ctx.sent.length, 1);
   assert.equal(ctx.sent[0][0], "2348012345678@s.whatsapp.net");
   assert.deepEqual(ctx.sent[0][1], { text: "Temporary hello" });
-  assert.deepEqual(ctx.sent[0][2], { ephemeralExpiration: 5 });
-  assert.match(ctx.replies[0], /5 seconds expiry measured from send time/);
-  assert.doesNotMatch(JSON.stringify(ctx.sent[0]), /afterReadDuration/);
+  const info = ctx.sent[0][1].contextInfo;
+  assert.equal(info.afterReadDuration, 5);
+  assert.equal(info.expiration, 0);
+  assert.deepEqual(info.disappearingMode, { initiator: 0, trigger: 1 });
+  assert.ok(Number.isSafeInteger(info.ephemeralSettingTimestamp));
+  assert.equal(ctx.sent[0][2], undefined);
+  assert.match(ctx.replies[0], /after each recipient reads it/);
 });
 
 test("disappear accepts 1s, 2s, 5s, 50m, combined units and days", async () => {
@@ -48,7 +52,8 @@ test("disappear accepts 1s, 2s, 5s, 50m, combined units and days", async () => {
   for (const [duration, seconds] of examples) {
     const ctx = makeContext({ args: "2348012345678 " + duration + " Hello" });
     await createCommands().find(item => item.name === "disappear").run(ctx);
-    assert.equal(ctx.sent[0]?.[2]?.ephemeralExpiration, seconds, duration);
+    assert.equal(ctx.sent[0]?.[1]?.contextInfo?.afterReadDuration, seconds, duration);
+    assert.equal(ctx.sent[0]?.[1]?.contextInfo?.expiration, 0, duration);
   }
 });
 
@@ -57,7 +62,8 @@ test("disappear supports group JIDs", async () => {
   const ctx = makeContext({ args: groupJid + " 2s Group hello" });
   await createCommands().find(item => item.name === "disappear").run(ctx);
   assert.equal(ctx.sent[0][0], groupJid);
-  assert.deepEqual(ctx.sent[0][2], { ephemeralExpiration: 2 });
+  assert.equal(ctx.sent[0][1].contextInfo.afterReadDuration, 2);
+  assert.deepEqual(ctx.sent[0][1].contextInfo.disappearingMode, { initiator: 0, trigger: 1 });
 });
 
 test("disappear rejects malformed, zero, duplicate-unit and excessive durations", async () => {
@@ -65,7 +71,7 @@ test("disappear rejects malformed, zero, duplicate-unit and excessive durations"
     const ctx = makeContext({ args: "2348012345678 " + duration + " Hello" });
     await createCommands().find(item => item.name === "disappear").run(ctx);
     assert.equal(ctx.sent.length, 0, duration);
-    assert.match(ctx.replies[0], /Custom per-message expiry/);
+    assert.match(ctx.replies[0], /After-reading expiry/);
   }
 });
 
@@ -102,10 +108,10 @@ test("disappearchat refuses invalid durations", async () => {
   const ctx = makeContext({ args: "2348012345678 0s" });
   await createCommands().find(item => item.name === "disappearchat").run(ctx);
   assert.equal(ctx.sent.length, 0);
-  assert.match(ctx.replies[0], /Custom per-message expiry/);
+  assert.match(ctx.replies[0], /After-reading expiry/);
 });
 
-test("disappearmedia sends quoted media with custom TTL in send options", async () => {
+test("disappearmedia sends quoted media with after-reading metadata", async () => {
   const quoted = {
     key: { remoteJid: "owner@s.whatsapp.net", id: "media-1", fromMe: false },
     message: {
@@ -131,32 +137,39 @@ test("disappearmedia sends quoted media with custom TTL in send options", async 
   assert.equal(ctx.sent[0][0], "120363111111111111-111@g.us");
   assert.equal(ctx.sent[0][1].caption, "Class photo");
   assert.equal(ctx.sent[0][1].image.toString(), "test media");
-  assert.deepEqual(ctx.sent[0][2], { ephemeralExpiration: 3000 });
+  assert.equal(ctx.sent[0][1].contextInfo.afterReadDuration, 3000);
+  assert.equal(ctx.sent[0][1].contextInfo.expiration, 0);
+  assert.deepEqual(ctx.sent[0][1].contextInfo.disappearingMode, { initiator: 0, trigger: 1 });
+  assert.equal(ctx.sent[0][2], undefined);
 });
 
-test("chat-wide wrapper adds ephemeralExpiration to bot messages to the selected chat", async () => {
+test("chat-wide wrapper adds after-reading metadata to bot messages in the selected chat", async () => {
   const calls = [];
   const original = async (...args) => { calls.push(args); return { key: { id: "x" } }; };
-  const wrapped = createEphemeralSendMessage(original, async jid => jid === "group@g.us" ? 50 : 0);
+  const wrapped = createAfterReadSendMessage(original, async jid => jid === "group@g.us" ? 50 : 0);
   await wrapped("group@g.us", { text: "bot message" }, { quoted: { key: { id: "q" } } });
-  assert.equal(calls[0][2].ephemeralExpiration, 50);
+  assert.equal(calls[0][1].contextInfo.afterReadDuration, 50);
+  assert.equal(calls[0][1].contextInfo.expiration, 0);
+  assert.equal(calls[0][1].contextInfo.ephemeralSettingTimestamp > 0, true);
+  assert.deepEqual(calls[0][1].contextInfo.disappearingMode, { initiator: 0, trigger: 1 });
   assert.equal(calls[0][2].quoted.key.id, "q");
-  assert.equal(calls[0][1].contextInfo, undefined);
 
   await wrapped("other@s.whatsapp.net", { text: "ordinary" });
-  assert.equal(calls[1][2], undefined);
+  assert.equal(calls[1][1].contextInfo, undefined);
 
   await wrapped("group@g.us", { delete: { remoteJid: "group@g.us", id: "x" } });
   assert.ok(calls[2][1].delete);
-  assert.equal(calls[2][2]?.ephemeralExpiration, undefined);
+  assert.equal(calls[2][1].contextInfo, undefined);
 
   await wrapped("group@g.us", { text: "explicit" }, { ephemeralExpiration: 120 });
+  assert.equal(calls[3][1].contextInfo, undefined);
   assert.equal(calls[3][2].ephemeralExpiration, 120);
 });
 
-test("chat-wide wrapper does not replace WhatsApp native timer or protocol operations", async () => {
+test("chat-wide wrapper skips native timer and protocol operations", async () => {
   const calls = [];
-  const wrapped = createEphemeralSendMessage(async (...args) => { calls.push(args); return {}; }, async () => 5);
+  const wrapped = createAfterReadSendMessage(async (...args) => { calls.push(args); return {}; }, async () => 5);
   await wrapped("group@g.us", { disappearingMessagesInChat: 86400 });
+  assert.equal(calls[0][1].contextInfo, undefined);
   assert.equal(calls[0][2], undefined);
 });

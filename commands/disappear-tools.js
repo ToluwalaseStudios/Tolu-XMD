@@ -1,5 +1,6 @@
 import { downloadMediaMessage } from "@whiskeysockets/baileys";
 import {
+  createAfterReadContextInfo,
   getDisappearingChatTimer,
   setDisappearingChatTimer
 } from "../lib/disappearing-settings.js";
@@ -93,9 +94,9 @@ function mediaKind(message) {
 
 function durationHelp(prefix) {
   return [
-    "Custom per-message expiry starts when Toluwalase XMD sends the message (not when it is read).",
+    "After-reading expiry: each recipient's timer starts when they read the message.",
     "Examples: 1s, 2s, 5s, 50m, 2h, 1d, 1h30m. Maximum: 365 days.",
-    "WhatsApp recipient clients must honour the individual-message expiration field.",
+    "Uses WhatsApp's after-read message metadata, not the normal send-time ephemeral timer.",
     "",
     prefix + "disappear <number|group-JID> <duration> <message>",
     prefix + "disappear 2348012345678 5s Temporary message",
@@ -116,7 +117,7 @@ export function createDisappearingCommands({
       name: "disappear",
       aliases: ["disappeartext", "dtext", "dms", "fade"],
       category: CATEGORY,
-      description: "Send one text message with a custom per-message expiry.",
+      description: "Send one text message with a custom after-reading expiry.",
       run: async ctx => {
         if (!isOwnerDm(ctx)) {
           await ctx.reply("🔒 Owner-only. Run this command in your private DM with the bot.");
@@ -132,15 +133,14 @@ export function createDisappearingCommands({
           return;
         }
         try {
-          const sent = await ctx.sock.sendMessage(
-            target.jid,
-            { text: match[3].trim() },
-            { ephemeralExpiration: seconds }
-          );
+          const sent = await ctx.sock.sendMessage(target.jid, {
+            text: match[3].trim(),
+            contextInfo: createAfterReadContextInfo(seconds)
+          });
           if (!sent?.key?.id) throw new Error("WhatsApp did not return a sent-message ID.");
-          await ctx.reply("✅ WhatsApp accepted the message to " + target.label +
-            " with a " + formatDuration(seconds) + " expiry measured from send time. " +
-            "This uses per-message expiry, not the chat's 24-hour/7-day/90-day setting.");
+          await ctx.reply("✅ After-reading message sent to " + target.label +
+            ". Timer: " + formatDuration(seconds) +
+            " after each recipient reads it.");
         } catch (error) {
           ctx.logger?.warn?.({ err: error, target: target.jid, seconds }, "Timed text send failed");
           await ctx.reply("❌ WhatsApp did not confirm the timed message send. No success was reported.");
@@ -151,7 +151,7 @@ export function createDisappearingCommands({
       name: "disappearchat",
       aliases: ["chatdisappear", "disappearall"],
       category: CATEGORY,
-      description: "Set or turn off a bot-side custom expiry rule for one chat.",
+      description: "Set or turn off automatic after-reading expiry for bot messages in one chat.",
       run: async ctx => {
         if (!isOwnerDm(ctx)) {
           await ctx.reply("🔒 Owner-only. Run this command in your private DM with the bot.");
@@ -176,9 +176,9 @@ export function createDisappearingCommands({
         try {
           await setTimer(target.jid, seconds);
           const result = seconds === 0 ? "OFF" : formatDuration(seconds);
-          await ctx.reply("✅ Custom bot-message expiry " + result + " saved for " + target.label +
-            ". It will be attached individually to new messages sent by Toluwalase XMD to that chat. " +
-            "It does not alter other participants' messages or the chat's native timer.");
+          await ctx.reply("✅ After-reading timer " + result + " saved for " + target.label +
+            ". Toluwalase XMD will attach it to each subsequent message it sends there. " +
+            "Each recipient's countdown starts when they read that message.");
         } catch (error) {
           ctx.logger?.warn?.({ err: error, target: target.jid, seconds }, "Custom chat expiry save failed");
           await ctx.reply("❌ The custom timer could not be saved. No change was reported.");
@@ -189,7 +189,7 @@ export function createDisappearingCommands({
       name: "disappearmedia",
       aliases: ["fade-media", "dmedia"],
       category: CATEGORY,
-      description: "Send replied-to media with a custom per-message expiry.",
+      description: "Send replied-to media with a custom after-reading expiry.",
       run: async ctx => {
         if (!isOwnerDm(ctx)) {
           await ctx.reply("🔒 Owner-only. Run this command in your private DM with the bot.");
@@ -238,17 +238,19 @@ export function createDisappearingCommands({
           });
           if (!Buffer.isBuffer(buffer) || !buffer.length) throw new Error("Media download returned no data.");
           const caption = String(match[3] || "").trim();
+          const contextInfo = createAfterReadContextInfo(seconds);
           let payload;
-          if (kind === "imageMessage") payload = { image: buffer, mimetype: metadata.mimetype, ...(caption ? { caption } : {}) };
-          else if (kind === "videoMessage") payload = { video: buffer, mimetype: metadata.mimetype, ...(caption ? { caption } : {}) };
-          else if (kind === "audioMessage") payload = { audio: buffer, mimetype: metadata.mimetype, ptt: Boolean(metadata.ptt) };
-          else if (kind === "documentMessage") payload = { document: buffer, mimetype: metadata.mimetype, fileName: metadata.fileName || "document", ...(caption ? { caption } : {}) };
-          else payload = { sticker: buffer };
+          if (kind === "imageMessage") payload = { image: buffer, mimetype: metadata.mimetype, contextInfo, ...(caption ? { caption } : {}) };
+          else if (kind === "videoMessage") payload = { video: buffer, mimetype: metadata.mimetype, contextInfo, ...(caption ? { caption } : {}) };
+          else if (kind === "audioMessage") payload = { audio: buffer, mimetype: metadata.mimetype, ptt: Boolean(metadata.ptt), contextInfo };
+          else if (kind === "documentMessage") payload = { document: buffer, mimetype: metadata.mimetype, fileName: metadata.fileName || "document", contextInfo, ...(caption ? { caption } : {}) };
+          else payload = { sticker: buffer, contextInfo };
 
-          const sent = await ctx.sock.sendMessage(target.jid, payload, { ephemeralExpiration: seconds });
+          const sent = await ctx.sock.sendMessage(target.jid, payload);
           if (!sent?.key?.id) throw new Error("WhatsApp did not return a sent-message ID.");
-          await ctx.reply("✅ WhatsApp accepted the media to " + target.label +
-            " with a " + formatDuration(seconds) + " expiry measured from send time.");
+          await ctx.reply("✅ After-reading media sent to " + target.label +
+            ". Timer: " + formatDuration(seconds) +
+            " after the recipient reads it.");
         } catch (error) {
           ctx.logger?.warn?.({ err: error, target: target.jid, seconds }, "Timed media send failed");
           await ctx.reply("❌ The media could not be downloaded or WhatsApp did not confirm the timed send.");

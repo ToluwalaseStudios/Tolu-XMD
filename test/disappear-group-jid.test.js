@@ -1,7 +1,7 @@
 import test from "node:test";
 import assert from "node:assert/strict";
 import { createDisappearingCommands } from "../commands/disappear-tools.js";
-import { createEphemeralSendMessage } from "../lib/disappearing-settings.js";
+import { createAfterReadSendMessage } from "../lib/disappearing-settings.js";
 import groupCommands from "../commands/group.js";
 
 function makeContext({ args = "", jid = "2348000000000@s.whatsapp.net", groups = {}, owner = true } = {}) {
@@ -57,20 +57,22 @@ test("disappearchat saves a private bot-only group expiry rule", async () => {
   assert.match(replies[0], /new messages sent by Toluwalase XMD/);
 });
 
-test("group outgoing messages receive the exact saved custom TTL", async () => {
+test("group outgoing messages receive after-reading metadata from the saved rule", async () => {
   const groupJid = "120363111111111111-111@g.us";
   const calls = [];
-  const send = createEphemeralSendMessage(
+  const send = createAfterReadSendMessage(
     async (...args) => { calls.push(args); return { key: { id: "msg" } }; },
     async jid => jid === groupJid ? 2 : 0
   );
 
   await send(groupJid, { text: "group message" });
   assert.equal(calls[0][0], groupJid);
-  assert.deepEqual(calls[0][2], { ephemeralExpiration: 2 });
+  assert.equal(calls[0][1].contextInfo.afterReadDuration, 2);
+  assert.equal(calls[0][1].contextInfo.expiration, 0);
+  assert.deepEqual(calls[0][1].contextInfo.disappearingMode, { initiator: 0, trigger: 1 });
 
   await send("someone@s.whatsapp.net", { text: "untimed message" });
-  assert.equal(calls[1][2], undefined);
+  assert.equal(calls[1][1].contextInfo, undefined);
 });
 
 test("disappearchat can be disabled for a group", async () => {
