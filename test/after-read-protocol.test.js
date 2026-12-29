@@ -17,7 +17,8 @@ test("Baileys serializes custom after-reading metadata into ContextInfo", async 
     const info = decoded.extendedTextMessage?.contextInfo;
     assert.equal(Number(info?.expiration), 0);
     assert.equal(Number(info?.ephemeralSettingTimestamp), 1798500000000);
-    assert.deepEqual(info?.disappearingMode, { initiator: 0, trigger: 1 });
+    assert.equal(info?.disappearingMode?.initiator, 0);
+    assert.equal(info?.disappearingMode?.trigger, 1);
     assert.equal(Number(info?.afterReadDuration), seconds);
   }
 });

@@ -54,7 +54,7 @@ test("disappearchat saves a private bot-only group expiry rule", async () => {
   await commands.find(item => item.name === "disappearchat").run(ctx);
   assert.equal(timers.get(groupJid), 2);
   assert.equal(sent.length, 0);
-  assert.match(replies[0], /new messages sent by Toluwalase XMD/);
+  assert.match(replies[0], /attach it to each subsequent message/);
 });
 
 test("group outgoing messages receive after-reading metadata from the saved rule", async () => {

@@ -93,7 +93,7 @@ test("disappearchat stores a per-message TTL rule without changing native chat s
   await createCommands({ timers }).find(item => item.name === "disappearchat").run(ctx);
   assert.equal(timers.get("120363111111111111-111@g.us"), 3000);
   assert.equal(ctx.sent.length, 0);
-  assert.match(ctx.replies[0], /new messages sent by Toluwalase XMD/);
+  assert.match(ctx.replies[0], /attach it to each subsequent message/);
 });
 
 test("disappearchat can be disabled", async () => {
