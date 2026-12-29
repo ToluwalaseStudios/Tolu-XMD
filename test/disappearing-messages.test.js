@@ -34,7 +34,7 @@ test("disappear sends one text message with after-reading metadata", async () =>
 
   assert.equal(ctx.sent.length, 1);
   assert.equal(ctx.sent[0][0], "2348012345678@s.whatsapp.net");
-  assert.deepEqual(ctx.sent[0][1], { text: "Temporary hello" });
+  assert.equal(ctx.sent[0][1].text, "Temporary hello");
   const info = ctx.sent[0][1].contextInfo;
   assert.equal(info.afterReadDuration, 5);
   assert.equal(info.expiration, 0);
