@@ -21,7 +21,7 @@
     "pg": "^8.16.3",
     "pino": "^9.7.0",
     "ffmpeg-static": "^5.2.0",
-    "ffprobe-static": "^3.1.0",
-    "wa-sound-sticker": "https://codeload.github.com/alkhrzmy/wa-sound-sticker/tar.gz/5ffe38bad5434e94a62b3a5ddc26580c8a8844ff"
+    "wa-sound-sticker": "https://codeload.github.com/alkhrzmy/wa-sound-sticker/tar.gz/5ffe38bad5434e94a62b3a5ddc26580c8a8844ff",
+    "@ffprobe-installer/ffprobe": "^2.1.2"
   }
 }
