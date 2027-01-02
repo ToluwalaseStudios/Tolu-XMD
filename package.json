@@ -19,6 +19,7 @@
     "@whiskeysockets/baileys": "7.3.1",
     "dotenv": "^16.6.1",
     "pg": "^8.16.3",
-    "pino": "^9.7.0"
+    "pino": "^9.7.0",
+    "ffmpeg-static": "^5.2.0"
   }
 }
