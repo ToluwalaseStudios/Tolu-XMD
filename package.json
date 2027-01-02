@@ -1,6 +1,6 @@
 {
   "name": "toluwalase-xmd",
-  "version": "1.0.0",
+  "version": "2.5.0",
   "private": false,
   "description": "A modular WhatsApp automation bot by Toluwalase Studios, built with the WhiskeySockets Baileys package.",
   "type": "module",
