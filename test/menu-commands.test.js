@@ -15,7 +15,7 @@ test("selected commands load without collisions and excluded modules stay inacti
     "menu", "help", "ping", "alive", "owner", "support", "time", "date",
     "version", "jid", "whoami", "calc", "react", "poll", "coinflip", "dice",
     "8ball", "choose", "trivia", "triviaarena", "riddle", "activity", "vv", "vv2",
-    "play", "song", "ytaudio", "ytvideo", "soundsticker", "soundaudio",
+    "play", "song", "ytaudio", "ytvideo",
     "mode", "setprefix", "setname", "setbio", "upload", "claude", "deepai", "chatgpt", "gemini", "buildapp", "wormgpt", "moviebox", "txt2video", "fetch", "clideo", "gemtts", "woman1", "woman2", "woman3", "man1", "man2", "man3", "captts"
   ]) {
     assert.ok(lookup.has(name), "missing retained command " + name);
@@ -30,6 +30,7 @@ test("selected commands load without collisions and excluded modules stay inacti
     "ai", "ask", "gpt", "mathgpt", "deepseek", "translate", "summarize",
     "fable5", "qwen", "deepseek2", "qwenweb", "study", "code", "ytbrief", "ytsummary",
     "claudeomega", "onlycloud", "pollination", "tts5",
+    "soundsticker", "soundaudio",
     "anime", "animemenu", "manga", "character", "randomanime",
     "angry", "baka", "blowkiss", "cuddle", "dance", "hug", "kiss",
     "pokemon"
@@ -65,15 +66,16 @@ test("menu contains each configured section in order and omits command descripti
   assert.ok(channelSection.includes(config.prefix + "react"));
   const mediaSection = menu.slice(menu.indexOf("🛠 MEDIA TOOLS"), menu.indexOf("🔒 CHAT PRIVACY"));
   for (const name of ["soundsticker", "soundaudio"]) {
-    assert.ok(mediaSection.includes(config.prefix + name), "Media Tools section is missing !" + name);
+    assert.equal(commands.some(command => command.name === name), false,
+      "removed sound-sticker command should not be registered: !" + name);
+    assert.equal(menu.includes(config.prefix + name), false,
+      "removed sound-sticker command should not appear in menu: !" + name);
   }
-  assert.equal(menu.includes("MEDIA & TOOLS COMMANDS"), false,
-    "sound sticker commands must not create a separate fallback section");
   const funSection = menu.slice(menu.indexOf("🎮 FUN GAMES"), menu.indexOf("🖼 CANVAS TOOLS"));
   assert.equal(funSection.includes(config.prefix + "react"), false);
   assert.ok(menu.includes(config.prefix + "fetch"));
   assert.ok(menu.includes(config.prefix + "txt2video"));
-  for (const name of ["song", "play", "ytaudio", "ytvideo", "soundsticker", "soundaudio", "setname", "setbio"]) {
+  for (const name of ["song", "play", "ytaudio", "ytvideo", "setname", "setbio"]) {
     assert.ok(menu.includes(config.prefix + name), "menu is missing !" + name);
   }
   const ownerSectionStart = menu.indexOf("👑 OWNER TOOLS");
