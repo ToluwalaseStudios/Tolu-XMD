@@ -2,11 +2,11 @@ import { createHash } from "node:crypto";
 import { parentPort, workerData } from "node:worker_threads";
 import path from "node:path";
 import ffmpegStatic from "ffmpeg-static";
-import ffprobeStatic from "ffprobe-static";
+import ffprobeInstaller from "@ffprobe-installer/ffprobe";
 import { createSoundSticker, parseWebpInfo } from "wa-sound-sticker";
 
 const ffmpegBin = typeof ffmpegStatic === "string" ? ffmpegStatic : ffmpegStatic?.path || "ffmpeg";
-const ffprobeBin = typeof ffprobeStatic === "string" ? ffprobeStatic : ffprobeStatic?.path || "ffprobe";
+const ffprobeBin = ffprobeInstaller?.path || "ffprobe";
 const binaryDirs = [ffmpegBin, ffprobeBin].filter(path.isAbsolute).map(path.dirname);
 if (binaryDirs.length) {
   process.env.PATH = [...new Set([...binaryDirs, process.env.PATH || ""])].filter(Boolean).join(path.delimiter);
